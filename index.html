@@ -10,11 +10,11 @@
 <meta name="theme-color" content="#1f5c33">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js" integrity="sha384-82q0nm29xZzIo5BMtDYnh2/NxeO6FoaK1S/0nF84w3cEsqbBfun3JdMyDVYWfVY5" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
 <style>
   :root{
     --paper-050:#ffffff; --paper-100:#ffffff; --paper-200:#eef1ec;
@@ -82,6 +82,9 @@
   .pin-error{ color:#ffb199; font-size:12.5px; margin-top:14px; min-height:16px; }
   .pin-back{ align-self:flex-start; color:rgba(255,255,255,0.7); font-size:13px; margin-bottom:18px; cursor:pointer; }
   .password-field{ width:100%; background:rgba(0,0,0,0.15); border:1.5px solid rgba(255,255,255,0.25); border-radius:14px; padding:16px; color:#fff; font-size:15px; font-family:'Inter'; margin-bottom:8px; }
+  .login-field{ width:100%; background:#fff; border:1.5px solid var(--line, #d9dccf); border-radius:14px; padding:15px 16px; color:#1c2419; font-size:15px; font-family:'Inter'; margin-bottom:10px; box-sizing:border-box; }
+  .login-field:focus{ outline:none; border-color:var(--tile-green-a); }
+  #login-who .pin-error{ color:#b3412a; }
   .password-field::placeholder{ color:rgba(255,255,255,0.5); }
   .btn-login{ width:100%; background:#efc074; color:#1c2419; border:none; border-radius:14px; padding:16px 0; font-family:'Inter'; font-weight:700; font-size:14.5px; margin-top:10px; cursor:pointer; }
 
@@ -241,18 +244,10 @@
       <div class="login-title">LM Maíz</div>
       <div class="login-sub">Campo &amp; Planta</div>
     </div>
-    <div class="step-label" style="color:var(--soil-500);">¿Quién sos?</div>
-    <div class="who-grid" id="operarios-grid">
-      <div class="empty-note">Cargando operarios…</div>
-    </div>
-  </div>
-
-  <div class="screen" id="login-pin">
-    <div class="pin-back" onclick="goTo('login-who')">← Elegir otro</div>
-    <div class="pin-wrap">
-      <div class="pin-person"><div class="who-avatar" id="pin-avatar"></div><span id="pin-name"></span></div>
-      <div class="step-label" style="align-self:center; color:rgba(255,255,255,0.65);">Ingresá tu contraseña</div>
-      <input type="password" id="password-input" class="password-field" placeholder="Contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter') verificarPin()">
+    <div class="pin-wrap" style="margin-top:8px;">
+      <div class="step-label" style="align-self:center; color:var(--soil-500);">Iniciá sesión</div>
+      <input type="email" id="email-input" class="login-field" placeholder="Tu mail" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter') document.getElementById('password-input').focus()">
+      <input type="password" id="password-input" class="login-field" placeholder="Contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter') verificarPin()">
       <div class="pin-error" id="pin-error"></div>
       <button class="btn-login" onclick="verificarPin()">Iniciar sesión</button>
     </div>
@@ -578,6 +573,11 @@
   const SUPABASE_KEY = "sb_publishable_IEGX-ej9_w-tksybzT2Vfw_riE98P7m";
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+  // Escapa texto antes de meterlo en HTML (evita XSS con datos de la base)
+  function esc(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  // Argumento seguro para handlers inline: onclick="fn(${jsArg(x)})"
+  function jsArg(v){ return esc(JSON.stringify(String(v ?? ''))); }
+
   let session = { operario: null, proyectoActivo: null, matidActivo: null };
   let operariosCache = [];
   let proyectosCache = [];
@@ -665,7 +665,7 @@
     for (const key in fotos){
       const file = fotos[key];
       const path = `${operarioId}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g,'_')}`;
-      const { error } = await sb.storage.from('lm-fotos').upload(path, file);
+      const { error } = await sb.storage.from('lm-fotos').upload(path, file, { contentType: file.type || 'image/jpeg' });
       if (error) throw error;
       const { data } = sb.storage.from('lm-fotos').getPublicUrl(path);
       urls[key] = data.publicUrl;
@@ -741,64 +741,83 @@
     return nombre.split(/[\s,]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   }
 
-  async function cargarOperarios(){
-    const grid = document.getElementById('operarios-grid');
+  // ===== Login =====
+  // El login es por mail + contraseña. La lista de operarios ya no es pública:
+  // después de autenticarse se lee solo la fila del propio usuario.
+  const EMAIL_KEY = 'lm_ultimo_email';
+  const OPERARIO_CACHE_KEY = 'lm_operario_cache';
+
+  async function cargarOperarioDeSesion(user){
     const { data, error } = await sb
       .from('lm_operarios')
-      .select('id, nombre_completo, rol, segmento, email')
-      .eq('activo', true)
-      .order('nombre_completo');
-
+      .select('id, nombre_completo, rol, segmento, email, activo')
+      .eq('id', user.id)
+      .maybeSingle();
     if (error){
-      grid.innerHTML = `<div class="empty-note">Error cargando operarios:<br>${error.message}</div>`;
-      return;
+      // Sin señal: usar la última ficha guardada en este dispositivo para este usuario
+      try {
+        const c = JSON.parse(localStorage.getItem(OPERARIO_CACHE_KEY) || 'null');
+        if (c && c.id === user.id) return c;
+      } catch(e){}
+      throw error;
     }
-    if (!data || data.length === 0){
-      grid.innerHTML = `<div class="empty-note">No hay operarios activos cargados todavía en lm_operarios.</div>`;
-      return;
-    }
-    operariosCache = data;
-    grid.innerHTML = data.map(op => `
-      <div class="who-card ${op.segmento === 'campo' ? '' : 'sky'}" onclick="elegirOperario('${op.id}')">
-        <div class="who-avatar">${initials(op.nombre_completo)}</div>
-        <div class="who-name">${op.nombre_completo}</div>
-      </div>
-    `).join('');
+    if (!data || !data.activo) return null;
+    try { localStorage.setItem(OPERARIO_CACHE_KEY, JSON.stringify(data)); } catch(e){}
+    return data;
   }
 
-  function elegirOperario(id){
-    const op = operariosCache.find(o => o.id === id);
-    session.operario = op;
-    document.getElementById('pin-avatar').textContent = initials(op.nombre_completo);
-    document.getElementById('pin-name').textContent = op.nombre_completo;
-    document.getElementById('pin-error').textContent = "";
-    document.getElementById('password-input').value = "";
-    goTo('login-pin');
-    setTimeout(() => document.getElementById('password-input').focus(), 100);
+  // Lista de operarios para los selectores de los formularios (requiere sesión)
+  async function cargarListaOperarios(){
+    const { data, error } = await sb.from('lm_operarios')
+      .select('id, nombre_completo, rol, segmento').eq('activo', true).order('nombre_completo');
+    if (!error && data){
+      operariosCache = data;
+      try { localStorage.setItem('lm_operarios_lista', JSON.stringify(data)); } catch(e){}
+    } else {
+      try { operariosCache = JSON.parse(localStorage.getItem('lm_operarios_lista') || '[]'); } catch(e){}
+    }
+  }
+
+  async function iniciarApp(){
+    try { document.getElementById('email-input').value = localStorage.getItem(EMAIL_KEY) || ''; } catch(e){}
+    const { data } = await sb.auth.getSession();
+    if (data && data.session){
+      try {
+        const op = await cargarOperarioDeSesion(data.session.user);
+        if (op){ session.operario = op; irAHome(); return; }
+        await sb.auth.signOut();
+      } catch(e){ /* sin conexión y sin cache: pedir login */ }
+    }
+    goTo('login-who');
   }
 
   async function verificarPin(){
+    const errBox = document.getElementById('pin-error');
+    const email = (document.getElementById('email-input').value || '').trim().toLowerCase();
     const password = document.getElementById('password-input').value;
-    if (!password){
-      document.getElementById('pin-error').textContent = "Ingresá tu contraseña";
+    if (!email || !password){
+      errBox.textContent = "Ingresá tu mail y contraseña";
       return;
     }
-    if (!session.operario.email){
-      document.getElementById('pin-error').textContent = "Este operario no tiene email cargado en lm_operarios";
-      return;
-    }
-    document.getElementById('pin-error').textContent = "Verificando…";
+    errBox.textContent = "Verificando…";
 
-    const { data, error } = await sb.auth.signInWithPassword({
-      email: session.operario.email,
-      password: password
-    });
-
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error){
-      document.getElementById('pin-error').textContent = "Email o contraseña incorrectos";
+      errBox.textContent = "Email o contraseña incorrectos";
       return;
     }
-    document.getElementById('pin-error').textContent = "";
+    let op = null;
+    try { op = await cargarOperarioDeSesion(data.user); }
+    catch(e){ errBox.textContent = "No se pudo leer tu ficha de operario. Probá de nuevo."; return; }
+    if (!op){
+      await sb.auth.signOut();
+      errBox.textContent = "Esta cuenta no está habilitada como operario activo.";
+      return;
+    }
+    try { localStorage.setItem(EMAIL_KEY, email); } catch(e){}
+    session.operario = op;
+    document.getElementById('password-input').value = "";
+    errBox.textContent = "";
     irAHome();
   }
 
@@ -903,6 +922,7 @@
 
   function irAHome(){
     const op = session.operario;
+    cargarListaOperarios();
     document.getElementById('home-name').textContent = op.nombre_completo;
     actualizarBadgeSync();
     procesarCola();
@@ -914,7 +934,11 @@
     goTo('home');
   }
 
-  function logout(){
+  async function logout(){
+    if (leerCola().length > 0 && !confirm('Hay registros pendientes de sincronizar en este dispositivo. Si cerrás sesión se van a enviar recién cuando vuelvas a entrar. ¿Cerrar sesión igual?')) return;
+    try { await sb.auth.signOut(); } catch(e){}
+    try { localStorage.removeItem(OPERARIO_CACHE_KEY); localStorage.removeItem('lm_operarios_lista'); } catch(e){}
+    operariosCache = [];
     session = { operario: null, proyectoActivo: null, matidActivo: null };
     document.getElementById('active-project-label').textContent = 'Elegir proyecto';
     actualizarMatidActivoUI();
@@ -957,7 +981,7 @@
     }
 
     if (error){
-      list.innerHTML = `<div class="empty-list">Error: ${error.message}</div>`;
+      list.innerHTML = `<div class="empty-list">Error: ${esc(error.message)}</div>`;
       return;
     }
     proyectosCache = ordenarProyectosPorSiembra(data || []);
@@ -986,10 +1010,10 @@
       return;
     }
     wrap.innerHTML = list.map(p => `
-      <div class="reg-item ${p.status === 'Sembrado' ? 'sembrado' : ''}" onclick="elegirProyecto('${p.id}')">
+      <div class="reg-item ${p.status === 'Sembrado' ? 'sembrado' : ''}" onclick="elegirProyecto(${jsArg(p.id)})">
         <div class="reg-info">
-          <div class="rtitle">${p.proyecto}</div>
-          <div class="rsub"><span class="status-pill ${statusClass(p.status)}">${p.status || '—'}</span></div>
+          <div class="rtitle">${esc(p.proyecto)}</div>
+          <div class="rsub"><span class="status-pill ${statusClass(p.status)}">${esc(p.status || '—')}</span></div>
         </div>
         <div class="reg-chev">›</div>
       </div>
@@ -1041,7 +1065,7 @@
       .order('matid');
 
     if (error){
-      list.innerHTML = `<div class="empty-list">Error: ${error.message}</div>`;
+      list.innerHTML = `<div class="empty-list">Error: ${esc(error.message)}</div>`;
       return;
     }
     const seen = new Set();
@@ -1059,8 +1083,8 @@
       return;
     }
     wrap.innerHTML = list.map(m => `
-      <div class="reg-item" onclick="elegirMatidActivo('${m}')">
-        <div class="reg-info"><div class="rtitle">${m}</div></div>
+      <div class="reg-item" onclick="elegirMatidActivo(${jsArg(m)})">
+        <div class="reg-info"><div class="rtitle">${esc(m)}</div></div>
         <div class="reg-chev">›</div>
       </div>
     `).join('');
@@ -1530,13 +1554,13 @@
         <div class="pill" id="${id}-no" onclick="setBoolPill('${id}',false)"><div class="ring"></div>No</div>
       </div><input type="hidden" id="${id}"></div>`;
     if (f.type === 'select-fixed') return `<div><div class="field-label">${f.label}</div><select class="field-input" id="${id}">
-        <option value="">-Seleccione-</option>${f.options.map(o=>`<option value="${o}">${o}</option>`).join('')}
+        <option value="">-Seleccione-</option>${f.options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}
       </select></div>`;
     if (f.type === 'matid-select') return `<div><div class="field-label">${f.label}</div><select class="field-input" id="${id}">
-        <option value="">-Seleccione-</option>${genericState.matidOptions.map(m=>`<option value="${m}">${m}</option>`).join('')}
+        <option value="">-Seleccione-</option>${genericState.matidOptions.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')}
       </select></div>`;
     if (f.type === 'operario-select') return `<div><div class="field-label">${f.label}</div><select class="field-input" id="${id}">
-        <option value="">-Seleccione-</option>${operariosCache.map(o=>`<option value="${o.id}">${o.nombre_completo}</option>`).join('')}
+        <option value="">-Seleccione-</option>${operariosCache.map(o=>`<option value="${esc(o.id)}">${esc(o.nombre_completo)}</option>`).join('')}
       </select></div>`;
     if (f.type === 'select-dynamic') return `<div><div class="field-label">${f.label}</div><select class="field-input" id="${id}"><option value="">-Elegí primero Caracterización-</option></select></div>`;
     if (f.type === 'photo') return `<div>
@@ -1570,7 +1594,7 @@
       const statusBox = document.getElementById(id + '-status');
       if (statusBox) statusBox.textContent = 'Subiendo...';
       const path = `${session.operario.id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g,'_')}`;
-      const { error } = await sb.storage.from('lm-fotos').upload(path, file);
+      const { error } = await sb.storage.from('lm-fotos').upload(path, file, { contentType: file.type || 'image/jpeg' });
       if (error){
         if (statusBox) statusBox.textContent = 'Error al subir: ' + error.message;
         throw error;
@@ -1685,7 +1709,7 @@
     box.innerHTML = fields.map(f => `
       <div class="rev-row">
         <div class="rev-label">${f.label}</div>
-        <div class="rev-value">${formatearValorRevision(f, prefix)}</div>
+        <div class="rev-value">${esc(formatearValorRevision(f, prefix))}</div>
       </div>
     `).join('');
     document.getElementById('revision-error').textContent = '';
@@ -1802,7 +1826,7 @@
       .order(spec.orderBy, { ascending: false });
 
     if (error){
-      list.innerHTML = `<div class="empty-list">Error: ${error.message}</div>`;
+      list.innerHTML = `<div class="empty-list">Error: ${esc(error.message)}</div>`;
       return;
     }
     if (!data || data.length === 0){
@@ -1812,9 +1836,9 @@
     genericListCache = data;
     list.innerHTML = data.map((r, i) => {
       const t = spec.rowText(r);
-      return `<div class="reg-item editable" style="${spec.color==='sky' ? 'border-left-color:var(--sky-500);' : ''}" onclick="abrirGenericEdit('${r.id}')">
+      return `<div class="reg-item editable" style="${spec.color==='sky' ? 'border-left-color:var(--sky-500);' : ''}" onclick="abrirGenericEdit(${jsArg(r.id)})">
         <div class="reg-num">${data.length - i}</div>
-        <div class="reg-info"><div class="rtitle">${t.title}</div><div class="rsub">${t.sub}</div></div>
+        <div class="reg-info"><div class="rtitle">${esc(t.title)}</div><div class="rsub">${esc(t.sub)}</div></div>
         <div class="reg-chev">✎</div>
       </div>`;
     }).join('');
@@ -1836,10 +1860,10 @@
     masivo.yaDescartados = new Set((data || []).map(r => r.matid_descarte));
     masivo.sel = new Set();
     const motivos = spec.fields.find(f => f.key === 'motivo').options;
-    const opOpts = operariosCache.map(o => `<option value="${o.id}">${o.nombre_completo}</option>`).join('');
+    const opOpts = operariosCache.map(o => `<option value="${esc(o.id)}">${esc(o.nombre_completo)}</option>`).join('');
     document.getElementById('generic-masivo-body').innerHTML = `
       <div><div class="field-label">Motivo (se aplica a todas)</div>
-        <select class="field-input" id="mv-motivo"><option value="">-Seleccione-</option>${motivos.map(m => `<option value="${m}">${m}</option>`).join('')}</select></div>
+        <select class="field-input" id="mv-motivo"><option value="">-Seleccione-</option>${motivos.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select></div>
       <div><div class="field-label">Fecha</div><input class="field-input" type="date" id="mv-fecha" value="${hoy()}"></div>
       <div><div class="field-label">Comentario</div><input class="field-input" type="text" id="mv-coment" placeholder="Opcional"></div>
       <div><div class="field-label">Operario</div><select class="field-input" id="mv-operario"><option value="">-Seleccione-</option>${opOpts}</select></div>
@@ -1860,9 +1884,9 @@
     const vis = masivo.matids.filter(m => m.toLowerCase().includes(q));
     cont.innerHTML = vis.length ? vis.map(m => {
       const ya = masivo.yaDescartados.has(m), on = masivo.sel.has(m);
-      return `<div onclick="${ya ? '' : `masivoToggle('${m}')`}" style="display:flex;align-items:center;gap:10px;background:${on ? '#fff4f4' : '#fff'};border:1.5px solid ${on ? '#d64545' : 'var(--line)'};border-radius:12px;padding:11px 12px;margin-bottom:6px;opacity:${ya ? .45 : 1};cursor:${ya ? 'default' : 'pointer'};font-family:'JetBrains Mono';font-size:13.5px;">
+      return `<div onclick="${ya ? '' : `masivoToggle(${jsArg(m)})`}" style="display:flex;align-items:center;gap:10px;background:${on ? '#fff4f4' : '#fff'};border:1.5px solid ${on ? '#d64545' : 'var(--line)'};border-radius:12px;padding:11px 12px;margin-bottom:6px;opacity:${ya ? .45 : 1};cursor:${ya ? 'default' : 'pointer'};font-family:'JetBrains Mono';font-size:13.5px;">
         <div style="width:20px;height:20px;border-radius:6px;border:2px solid ${on ? '#d64545' : '#b8c4bb'};background:${on ? '#d64545' : 'transparent'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;">${on ? '✓' : ''}</div>
-        <div style="font-weight:600;">${m}</div>
+        <div style="font-weight:600;">${esc(m)}</div>
         ${ya ? '<span style="margin-left:auto;font-size:10px;background:#eee;border-radius:99px;padding:2px 8px;font-family:Inter;">ya descartada</span>' : ''}
       </div>`;
     }).join('') : '<div class="empty-list">Sin resultados.</div>';
@@ -1903,7 +1927,7 @@
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
     ov.innerHTML = `<div style="background:#fff;border-radius:18px;padding:20px;max-width:360px;width:100%;max-height:80vh;overflow:auto;">
       <div style="font:700 17px Inter,sans-serif;">¿Descartar ${lista.length} ${lista.length === 1 ? 'familia' : 'familias'}?</div>
-      <div style="font-size:13px;color:#556;margin:10px 0 14px;line-height:1.5;">Motivo: <b>${motivo}</b><br><span style="font-family:'JetBrains Mono';font-size:12px;">${lista.join(' · ')}</span><br>Se guarda un registro por familia. Después podés editarlos o borrarlos desde la lista.</div>
+      <div style="font-size:13px;color:#556;margin:10px 0 14px;line-height:1.5;">Motivo: <b>${esc(motivo)}</b><br><span style="font-family:'JetBrains Mono';font-size:12px;">${lista.map(esc).join(' · ')}</span><br>Se guarda un registro por familia. Después podés editarlos o borrarlos desde la lista.</div>
       <div style="display:flex;gap:8px;">
         <button onclick="document.getElementById('masivo-confirm').remove()" style="flex:1;background:#e9eeea;border:none;border-radius:12px;padding:13px;font-weight:700;cursor:pointer;">Volver</button>
         <button id="masivo-ok" onclick="guardarDescarteMasivo()" style="flex:1;background:#d64545;color:#fff;border:none;border-radius:12px;padding:13px;font-weight:700;cursor:pointer;">Confirmar</button>
@@ -1992,7 +2016,7 @@
     if (!catSelect || !caractSelect) return;
     catSelect.onchange = () => {
       const opciones = CARACTERISTICAS_POR_CATEGORIA[catSelect.value] || [];
-      caractSelect.innerHTML = `<option value="">-Seleccione-</option>` + opciones.map(o => `<option value="${o}">${o}</option>`).join('');
+      caractSelect.innerHTML = `<option value="">-Seleccione-</option>` + opciones.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
     };
   }
 
@@ -2056,7 +2080,7 @@
       .maybeSingle();
 
     if (error){
-      document.getElementById('generic-single-fields').innerHTML = `<div class="empty-list">Error: ${error.message}</div>`;
+      document.getElementById('generic-single-fields').innerHTML = `<div class="empty-list">Error: ${esc(error.message)}</div>`;
       return;
     }
 
@@ -2151,7 +2175,7 @@
       .eq('proyecto_id', session.proyectoActivo.id);
 
     if (error){
-      box.innerHTML = `<div class="empty-list">Error: ${error.message}</div>`;
+      box.innerHTML = `<div class="empty-list">Error: ${esc(error.message)}</div>`;
       return;
     }
     const porSlot = {1:null, 2:null, 3:null};
@@ -2170,7 +2194,7 @@
         </div>
         <select class="field-input" id="protocolo-operario-${n}" style="margin-bottom:9px;">
           <option value="">-Operario de aplicación-</option>
-          ${operariosCache.map(o=>`<option value="${o.id}">${o.nombre_completo}</option>`).join('')}
+          ${operariosCache.map(o=>`<option value="${esc(o.id)}">${esc(o.nombre_completo)}</option>`).join('')}
         </select>
         <input type="text" class="field-input" id="protocolo-comentario-${n}" placeholder="Comentario" style="margin-bottom:9px;">
         <input type="file" accept="image/*" id="protocolo-foto-${n}-file" style="display:none;" onchange="onFotoElegida('protocolo-foto-${n}')">
@@ -2217,7 +2241,7 @@
     }
     document.getElementById('protocolo-error').textContent = '';
     document.getElementById('revision-fields').innerHTML = filas.map(f => `
-      <div class="rev-row"><div class="rev-label">${f.label}</div><div class="rev-value">${f.value}</div></div>
+      <div class="rev-row"><div class="rev-label">${f.label}</div><div class="rev-value">${esc(f.value)}</div></div>
     `).join('');
     document.getElementById('revision-error').textContent = '';
     document.getElementById('revision-back').setAttribute('onclick', `goTo('protocolo-edit')`);
@@ -2487,7 +2511,7 @@
     const fields = [{ label:'Superficie (aprox.)', value: ha ? ha.toFixed(4) + ' ha' : '—' }]
       .concat(TRACKEO_FIELDS.map(f => ({ label: f.label, value: formatearValorRevision(f, 'tk') })));
     document.getElementById('revision-fields').innerHTML = fields.map(f => `
-      <div class="rev-row"><div class="rev-label">${f.label}</div><div class="rev-value">${f.value}</div></div>
+      <div class="rev-row"><div class="rev-label">${f.label}</div><div class="rev-value">${esc(f.value)}</div></div>
     `).join('');
     document.getElementById('revision-error').textContent = '';
     document.getElementById('revision-back').setAttribute('onclick', `goTo('trackeo-form')`);
@@ -2667,12 +2691,12 @@
       const apagado = masivaDeshabilitado(p);
       const sub = masivaState.tipo === 'protocolo'
         ? `<div class="rsub" style="font-size:10.5px;">${masivaTextoProt(p)}</div>`
-        : `<div class="rsub"><span class="status-pill ${statusClass(p.status)}">${p.status || '—'}</span></div>`;
+        : `<div class="rsub"><span class="status-pill ${statusClass(p.status)}">${esc(p.status || '—')}</span></div>`;
       const estiloElegido = elegido ? 'border-left-color:var(--sky-500); background:var(--sky-100);' : '';
-      return `<div class="reg-item ${p.status === 'Sembrado' ? 'sembrado' : ''} ${f2}" style="${estiloElegido}${apagado ? 'opacity:.45; cursor:default;' : ''}" onclick="toggleMasivaProyecto('${p.id}')">
+      return `<div class="reg-item ${p.status === 'Sembrado' ? 'sembrado' : ''} ${f2}" style="${estiloElegido}${apagado ? 'opacity:.45; cursor:default;' : ''}" onclick="toggleMasivaProyecto(${jsArg(p.id)})">
         <div class="ck ${elegido ? 'on' : ''}">${elegido ? '✓' : ''}</div>
         <div class="reg-info">
-          <div class="rtitle">${p.proyecto}</div>
+          <div class="rtitle">${esc(p.proyecto)}</div>
           ${sub}
         </div>
       </div>`;
@@ -2721,7 +2745,7 @@
     const rem = ids.filter(id => masivaProtInfo[id] && masivaProtInfo[id].apps[n]).map(id => (proyectosCache.find(p => p.id === id) || {}).proyecto);
     const nuevas = ids.length - rem.length;
     box.innerHTML = `<div style="background:var(--grain-100);color:var(--grain-600);border-radius:10px;padding:8px 12px;font-weight:600;">✔ ${nuevas} proyecto(s) con la aplicación ${n} libre → se crea</div>` +
-      (rem.length ? `<div style="background:var(--alert-100);color:#7a3a20;border-radius:10px;padding:8px 12px;margin-top:6px;">⚠ ${rem.join(', ')} ya tiene(n) la aplicación ${n} cargada → se <b>reemplaza</b></div>` : '');
+      (rem.length ? `<div style="background:var(--alert-100);color:#7a3a20;border-radius:10px;padding:8px 12px;margin-top:6px;">⚠ ${rem.map(esc).join(', ')} ya tiene(n) la aplicación ${n} cargada → se <b>reemplaza</b></div>` : '');
   }
 
   function revisarMasiva(){
@@ -2798,7 +2822,7 @@
     goTo('home');
   }
 
-  cargarOperarios();
+  iniciarApp();
 
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').catch(()=>{});

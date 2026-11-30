@@ -6,8 +6,8 @@
 <title>LM Maíz — Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <style>
   :root{
     --grain-500:#2e7d46; --grain-600:#1f5c33; --grain-100:#e6f5ea;
@@ -106,14 +106,11 @@
     <div class="login-title">Panel de administración</div>
     <div class="login-sub">Importar campañas · Activar campaña</div>
 
-    <div id="login-step-who">
-      <label class="field-label">¿Quién sos?</label>
-      <div class="who-grid" id="admin-operarios-grid"><div style="grid-column:1/-1; text-align:center; color:var(--soil-500); font-size:12.5px;">Cargando…</div></div>
-    </div>
-
-    <div id="login-step-pass" class="hidden">
+    <div id="login-step-pass">
+      <label class="field-label">Mail</label>
+      <input type="email" class="field-input" id="admin-email" autocomplete="username" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter') document.getElementById('admin-password').focus()">
       <label class="field-label">Contraseña</label>
-      <input type="password" class="field-input" id="admin-password" onkeydown="if(event.key==='Enter') hacerLogin()">
+      <input type="password" class="field-input" id="admin-password" autocomplete="current-password" onkeydown="if(event.key==='Enter') hacerLogin()">
       <button class="btn-primary" onclick="hacerLogin()">Ingresar</button>
     </div>
     <div class="login-error" id="login-error"></div>
@@ -125,7 +122,7 @@
   <div>
     <h2>Sin permiso</h2>
     <p style="color:var(--soil-500); font-size:13.5px;">Esta cuenta no tiene rol de administrador o supervisor.</p>
-    <p class="logout-link" onclick="location.reload()">Volver a intentar</p>
+    <p class="logout-link" onclick="cerrarSesionAdmin()">Entrar con otra cuenta</p>
   </div>
 </div>
 
@@ -136,7 +133,7 @@
       <div class="login-mark" style="margin:0; width:34px; height:34px; font-size:13px;">LM</div>
       <div class="name">Panel de administración</div>
     </div>
-    <div class="logout-link" onclick="location.reload()">Salir</div>
+    <div class="logout-link" onclick="cerrarSesionAdmin()">Salir</div>
   </header>
 
   <div class="tabs">
@@ -232,6 +229,10 @@
   const SUPABASE_KEY = "sb_publishable_IEGX-ej9_w-tksybzT2Vfw_riE98P7m";
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+  // Escapa texto (de la base o del Excel) antes de meterlo en HTML
+  function esc(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function jsArg(v){ return esc(JSON.stringify(String(v ?? ''))); }
+
   let adminState = { operario:null, operariosCache:[], sheetsData:null, familiasParaImportar:[], rechazadas:[] };
 
   function showToast(msg){
@@ -241,45 +242,55 @@
   }
 
   // ======== LOGIN (mismo patrón de la app de campo) ========
-  async function cargarOperariosAdmin(){
-    const grid = document.getElementById('admin-operarios-grid');
-    const { data, error } = await sb.from('lm_operarios').select('id, nombre_completo, rol, email').eq('activo', true).order('nombre_completo');
-    if (error || !data || data.length === 0){
-      grid.innerHTML = `<div style="grid-column:1/-1; color:var(--alert-500); font-size:12.5px;">No se pudieron cargar operarios.</div>`;
-      return;
-    }
-    adminState.operariosCache = data;
-    grid.innerHTML = data.map(op => `<div class="who-card" onclick="elegirOperarioAdmin('${op.id}')">${op.nombre_completo}<br><span style="color:var(--soil-500); font-weight:400;">${op.rol}</span></div>`).join('');
+  // Login por mail + contraseña. El permiso real lo controla la base (RLS):
+  // aunque alguien saltee esta pantalla, sin rol admin/supervisor no puede escribir maestros.
+  async function operarioDeSesion(user){
+    const { data, error } = await sb.from('lm_operarios')
+      .select('id, nombre_completo, rol, email, activo').eq('id', user.id).maybeSingle();
+    if (error) throw error;
+    return (data && data.activo) ? data : null;
   }
 
-  function elegirOperarioAdmin(id){
-    adminState.operario = adminState.operariosCache.find(o => o.id === id);
-    document.querySelectorAll('#admin-operarios-grid .who-card').forEach(c => c.classList.remove('chosen'));
-    event.target.closest('.who-card').classList.add('chosen');
-    document.getElementById('login-step-pass').classList.remove('hidden');
-    document.getElementById('admin-password').focus();
+  function entrarAdmin(op){
+    adminState.operario = op;
+    document.getElementById('login-error').textContent = '';
+    document.getElementById('login-screen').classList.add('hidden');
+    if (!['admin','supervisor'].includes(op.rol)){
+      document.getElementById('denied-screen').classList.remove('hidden');
+      return;
+    }
+    document.getElementById('app-screen').classList.add('active');
+    cargarCampanas();
+  }
+
+  async function iniciarLoginAdmin(){
+    try { document.getElementById('admin-email').value = localStorage.getItem('lm_ultimo_email') || ''; } catch(e){}
+    const { data } = await sb.auth.getSession();
+    if (data && data.session){
+      try { const op = await operarioDeSesion(data.session.user); if (op){ entrarAdmin(op); return; } } catch(e){}
+    }
   }
 
   async function hacerLogin(){
     const errBox = document.getElementById('login-error');
-    if (!adminState.operario){ errBox.textContent = 'Elegí quién sos'; return; }
+    const email = (document.getElementById('admin-email').value || '').trim().toLowerCase();
     const password = document.getElementById('admin-password').value;
-    if (!password){ errBox.textContent = 'Ingresá tu contraseña'; return; }
-    if (!adminState.operario.email){ errBox.textContent = 'Este operario no tiene email cargado'; return; }
+    if (!email || !password){ errBox.textContent = 'Ingresá tu mail y contraseña'; return; }
 
     errBox.textContent = 'Verificando…';
-    const { error } = await sb.auth.signInWithPassword({ email: adminState.operario.email, password });
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error){ errBox.textContent = 'Email o contraseña incorrectos'; return; }
+    let op = null;
+    try { op = await operarioDeSesion(data.user); } catch(e){ errBox.textContent = 'No se pudo leer tu ficha de operario'; return; }
+    if (!op){ await sb.auth.signOut(); errBox.textContent = 'Esta cuenta no está habilitada como operario activo.'; return; }
+    try { localStorage.setItem('lm_ultimo_email', email); } catch(e){}
+    document.getElementById('admin-password').value = '';
+    entrarAdmin(op);
+  }
 
-    if (!['admin','supervisor'].includes(adminState.operario.rol)){
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('denied-screen').classList.remove('hidden');
-      return;
-    }
-    errBox.textContent = '';
-    document.getElementById('login-screen').classList.add('hidden');
-    document.getElementById('app-screen').classList.add('active');
-    cargarCampanas();
+  async function cerrarSesionAdmin(){
+    try { await sb.auth.signOut(); } catch(e){}
+    location.reload();
   }
 
   function cambiarTab(tab){
@@ -344,14 +355,14 @@
       const guessSurcos = guessColumn(headers, ['surco']);
       const guessEvento = guessColumn(headers, ['evento']);
 
-      const optHtml = (guess) => headers.map((h,i) => `<option value="${i}" ${i===guess?'selected':''}>${h || '(col '+i+')'}</option>`).join('');
+      const optHtml = (guess) => headers.map((h,i) => `<option value="${i}" ${i===guess?'selected':''}>${esc(h || '(col '+i+')')}</option>`).join('');
 
       const block = document.createElement('div');
       block.className = 'sheet-block';
       block.dataset.sheet = sheetName;
       block.innerHTML = `
         <div class="sheet-head">
-          <div><label><input type="checkbox" class="sheet-incluir" checked> </label><span class="sheet-name">${sheetName}</span> <span style="color:var(--soil-500); font-size:11.5px;">(${rows.length - 1} filas)</span></div>
+          <div><label><input type="checkbox" class="sheet-incluir" checked> </label><span class="sheet-name">${esc(sheetName)}</span> <span style="color:var(--soil-500); font-size:11.5px;">(${rows.length - 1} filas)</span></div>
           <div class="map-field" style="width:160px;"><label>FS / grupo</label>
             <select class="sheet-fs">
               <option value="1" ${guessFs===1?'selected':''}>1ra fecha</option>
@@ -435,7 +446,7 @@
 
     const rechBox = document.getElementById('preview-rechazadas');
     if (adminState.rechazadas.length > 0){
-      rechBox.innerHTML = `<div class="alert-box">${adminState.rechazadas.length} filas no coincidieron con el patrón de proyecto y se descartaron (ej: "${adminState.rechazadas[0].proyecto}" en hoja "${adminState.rechazadas[0].hoja}"). Revisá el patrón regex arriba si esperabas más filas.</div>`;
+      rechBox.innerHTML = `<div class="alert-box">${adminState.rechazadas.length} filas no coincidieron con el patrón de proyecto y se descartaron (ej: "${esc(adminState.rechazadas[0].proyecto)}" en hoja "${adminState.rechazadas[0].hoja}"). Revisá el patrón regex arriba si esperabas más filas.</div>`;
     } else {
       rechBox.innerHTML = '';
     }
@@ -444,7 +455,7 @@
     const body = document.querySelector('#preview-table tbody');
     head.innerHTML = `<tr><th>Proyecto</th><th>MATID</th><th>Línea</th><th>Surcos</th><th>Evento</th><th>FS</th></tr>`;
     body.innerHTML = filas.slice(0, 15).map(f => `
-      <tr><td class="mono">${f.proyecto_codigo}</td><td class="mono">${f.matid||'—'}</td><td>${f.linea||'—'}</td><td>${f.surcos??'—'}</td><td>${f.evento||'—'}</td><td>${f.es_usa?'USA':f.fs_numero}</td></tr>
+      <tr><td class="mono">${esc(f.proyecto_codigo)}</td><td class="mono">${esc(f.matid||'—')}</td><td>${esc(f.linea||'—')}</td><td>${esc(f.surcos??'—')}</td><td>${esc(f.evento||'—')}</td><td>${esc(f.es_usa?'USA':f.fs_numero)}</td></tr>
     `).join('');
 
     document.getElementById('card-preview').classList.remove('hidden');
@@ -523,15 +534,15 @@
     const box = document.getElementById('campanas-list');
     box.innerHTML = `<div style="color:var(--soil-500); font-size:12.5px;">Cargando…</div>`;
     const { data, error } = await sb.from('lm_campanas').select('*').order('codigo', { ascending:false });
-    if (error){ box.innerHTML = `<div class="alert-box">Error: ${error.message}</div>`; return; }
+    if (error){ box.innerHTML = `<div class="alert-box">Error: ${esc(error.message)}</div>`; return; }
     if (!data || data.length === 0){ box.innerHTML = `<div style="color:var(--soil-500); font-size:12.5px;">No hay campañas cargadas todavía.</div>`; return; }
 
     box.innerHTML = data.map(c => `
       <div class="campana-row ${c.activa_para_carga ? 'activa' : ''}">
-        <div><div class="cname">${c.nombre || c.codigo}</div><div class="ccode">${c.codigo}</div></div>
+        <div><div class="cname">${esc(c.nombre || c.codigo)}</div><div class="ccode">${esc(c.codigo)}</div></div>
         ${c.activa_para_carga
           ? `<span class="badge-activa">ACTIVA</span>`
-          : `<button class="btn-small" onclick="activarCampana('${c.codigo}')">Activar</button>`}
+          : `<button class="btn-small" onclick="activarCampana(${jsArg(c.codigo)})">Activar</button>`}
       </div>
     `).join('');
   }
@@ -557,7 +568,7 @@
     cargarCampanas();
   }
 
-  cargarOperariosAdmin();
+  iniciarLoginAdmin();
 
   // ======== MIGRACIÓN HISTÓRICA ARC GIS / SURVEY ========
   // Versión corregida: respeta el schema real; no envía fecha a lm_floracion, normaliza fechas/decimales/destinos y omite filas sin campos obligatorios.
@@ -592,7 +603,7 @@
       if(a>12){day=a;mon=b;} else if(b>12){day=b;mon=a;} else if(order==='MDY'){mon=a;day=b;} else {day=a;mon=b;}
       const d=new Date(Date.UTC(y,mon-1,day)); return d.getUTCFullYear()===y&&d.getUTCMonth()===mon-1&&d.getUTCDate()===day?d.toISOString().slice(0,10):null;
     }
-    m=z.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+    m=z.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); if(m)return `${esc(m[1])}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
     const meses={'enero':1,'febrero':2,'marzo':3,'abril':4,'mayo':5,'junio':6,'julio':7,'agosto':8,'septiembre':9,'setiembre':9,'octubre':10,'noviembre':11,'diciembre':12};
     m=z.toLowerCase().match(/^(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+(\d{1,2}),\s*(\d{4})$/);
     if(m){const d=new Date(Date.UTC(+m[3],meses[m[1]]-1,+m[2]));return d.toISOString().slice(0,10);}

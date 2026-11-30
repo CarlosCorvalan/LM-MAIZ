@@ -6,10 +6,10 @@
 <title>LM Maíz — Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <style>
   :root{
     /* ---- Tema fintech claro: sidebar teal + cards con acento rotativo ---- */
@@ -519,13 +519,11 @@
     <div class="login-title">LM Maíz — Dashboard</div>
     <div class="login-sub">Panel en vivo</div>
 
-    <div id="login-step-who">
-      <label class="field-label">¿Quién sos?</label>
-      <div class="who-grid" id="dash-operarios-grid"><div style="grid-column:1/-1; text-align:center; color:var(--soil-500); font-size:12.5px;">Cargando…</div></div>
-    </div>
-    <div id="login-step-pass" class="hidden">
+    <div id="login-step-pass">
+      <label class="field-label">Mail</label>
+      <input type="email" class="field-input" id="dash-email" autocomplete="username" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter') document.getElementById('dash-password').focus()">
       <label class="field-label">Contraseña</label>
-      <input type="password" class="field-input" id="dash-password" onkeydown="if(event.key==='Enter') hacerLogin()">
+      <input type="password" class="field-input" id="dash-password" autocomplete="current-password" onkeydown="if(event.key==='Enter') hacerLogin()">
       <button class="btn-primary" onclick="hacerLogin()">Ingresar</button>
     </div>
     <div class="login-error" id="login-error"></div>
@@ -595,7 +593,7 @@
   <main>
     <header class="top">
       <a class="to-app" href="index.html" title="App de carga"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></a>
-      <div><h1 id="dash-op-name">—</h1><div class="sub">LM Maíz · Campo &amp; Planta</div></div>
+      <div><h1 id="dash-op-name">—</h1><div class="sub">LM Maíz · Campo &amp; Planta · <a href="#" onclick="cerrarSesionDash();return false;" style="color:inherit;text-decoration:underline;">Cerrar sesión</a></div></div>
       <div class="top-filters">
         <input type="text" class="proy-search-input" id="proy-search-top" list="proy-search-list" placeholder="🔍 Buscar proyecto…" onchange="irAProyectoDesdeBuscador()">
         <datalist id="proy-search-list"></datalist>
@@ -801,6 +799,8 @@
   const SUPABASE_URL = "https://aljgksevggwtfndqxoiy.supabase.co";
   const SUPABASE_KEY = "sb_publishable_IEGX-ej9_w-tksybzT2Vfw_riE98P7m";
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // Escapa texto de la base antes de meterlo en HTML (evita XSS)
+  function escG(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
   const DESTINOS_FIJOS = ['R&D','PBS','SPR','TRI','BAS','Laboratorio','Otro'];
 
@@ -837,44 +837,58 @@
   }
 
   // ======== LOGIN ========
-  async function cargarOperariosDash(){
-    const grid = document.getElementById('dash-operarios-grid');
-    const { data, error } = await sb.from('lm_operarios').select('id, nombre_completo, rol, email').eq('activo', true).order('nombre_completo');
-    if (error || !data || data.length === 0){
-      grid.innerHTML = `<div style="grid-column:1/-1; color:var(--alert-500); font-size:12.5px;">No se pudieron cargar operarios.</div>`;
-      return;
-    }
-    session.operariosCache = data;
-    grid.innerHTML = data.map(op => `<div class="who-card" onclick="elegirOperarioDash('${op.id}')">${op.nombre_completo}</div>`).join('');
+  // Login por mail + contraseña. La lista de operarios ya no es pública;
+  // después de autenticarse se lee solo la fila del propio usuario.
+  async function operarioDeSesion(user){
+    const { data, error } = await sb.from('lm_operarios')
+      .select('id, nombre_completo, rol, email, activo').eq('id', user.id).maybeSingle();
+    if (error) throw error;
+    return (data && data.activo) ? data : null;
   }
 
-  function elegirOperarioDash(id){
-    session.operario = session.operariosCache.find(o => o.id === id);
-    document.querySelectorAll('#dash-operarios-grid .who-card').forEach(c => c.classList.remove('chosen'));
-    event.target.closest('.who-card').classList.add('chosen');
-    document.getElementById('login-step-pass').classList.remove('hidden');
-    document.getElementById('dash-password').focus();
+  function entrarAlPanel(op){
+    session.operario = op;
+    document.getElementById('login-error').textContent = '';
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app-screen').classList.add('active');
+    document.getElementById('dash-op-name').textContent = 'Hola, ' + op.nombre_completo;
+    if (['admin','supervisor'].includes(op.rol)){
+      document.getElementById('nav-admin-link').classList.remove('hidden');
+    }
+    initDashboard();
+  }
+
+  async function iniciarLoginDash(){
+    try { document.getElementById('dash-email').value = localStorage.getItem('lm_ultimo_email') || ''; } catch(e){}
+    const { data } = await sb.auth.getSession();
+    if (data && data.session){
+      try {
+        const op = await operarioDeSesion(data.session.user);
+        if (op){ entrarAlPanel(op); return; }
+      } catch(e){}
+    }
   }
 
   async function hacerLogin(){
     const errBox = document.getElementById('login-error');
-    if (!session.operario){ errBox.textContent = 'Elegí quién sos'; return; }
+    const email = (document.getElementById('dash-email').value || '').trim().toLowerCase();
     const password = document.getElementById('dash-password').value;
-    if (!password){ errBox.textContent = 'Ingresá tu contraseña'; return; }
-    if (!session.operario.email){ errBox.textContent = 'Este operario no tiene email cargado'; return; }
+    if (!email || !password){ errBox.textContent = 'Ingresá tu mail y contraseña'; return; }
 
     errBox.textContent = 'Verificando…';
-    const { error } = await sb.auth.signInWithPassword({ email: session.operario.email, password });
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error){ errBox.textContent = 'Email o contraseña incorrectos'; return; }
+    let op = null;
+    try { op = await operarioDeSesion(data.user); } catch(e){ errBox.textContent = 'No se pudo leer tu ficha de operario'; return; }
+    if (!op){ await sb.auth.signOut(); errBox.textContent = 'Esta cuenta no está habilitada como operario activo.'; return; }
+    try { localStorage.setItem('lm_ultimo_email', email); } catch(e){}
+    document.getElementById('dash-password').value = '';
+    entrarAlPanel(op);
+  }
 
-    errBox.textContent = '';
-    document.getElementById('login-screen').classList.add('hidden');
-    document.getElementById('app-screen').classList.add('active');
-    document.getElementById('dash-op-name').textContent = 'Hola, ' + session.operario.nombre_completo;
-    if (['admin','supervisor'].includes(session.operario.rol)){
-      document.getElementById('nav-admin-link').classList.remove('hidden');
-    }
-    initDashboard();
+  async function cerrarSesionDash(){
+    try { await sb.auth.signOut(); } catch(e){}
+    location.reload();
   }
 
   // ======== NAV ========
@@ -930,7 +944,7 @@
 
   function actualizarBuscadorProyectos(){
     document.getElementById('proy-search-list').innerHTML = proyectosCache
-      .map(p => `<option value="${p.proyecto}">`).join('');
+      .map(p => `<option value="${escG(p.proyecto)}">`).join('');
   }
 
   // ======== CAMPAÑA (selector global) ========
@@ -941,7 +955,7 @@
     if (!campanasCache.length){
       sel.innerHTML = `<option value="">Sin campañas</option>`;
     } else {
-      sel.innerHTML = campanasCache.map(c => `<option value="${c.codigo}">${c.nombre || c.codigo}${c.activa_para_carga ? ' (activa)' : ''}</option>`).join('');
+      sel.innerHTML = campanasCache.map(c => `<option value="${escG(c.codigo)}">${escG(c.nombre || c.codigo)}${c.activa_para_carga ? ' (activa)' : ''}</option>`).join('');
       const activa = campanasCache.find(c => c.activa_para_carga);
       campanaActual = activa ? activa.codigo : campanasCache[0].codigo;
       sel.value = campanaActual;
@@ -1192,7 +1206,7 @@
     box.innerHTML = `<table>
       <thead><tr><th>Proyecto</th><th>Categoría</th><th>Familias</th><th>Riego</th></tr></thead>
       <tbody>${proyectosCache.map(p => `
-        <tr><td class="mono">${p.proyecto}</td><td>${p.categoria||'—'}</td><td class="mono">${p.n_familia_proyecto??'—'}</td><td>${p.riego===true?'Sí':p.riego===false?'No':'—'}</td></tr>
+        <tr><td class="mono">${escG(p.proyecto)}</td><td>${escG(p.categoria||'—')}</td><td class="mono">${p.n_familia_proyecto??'—'}</td><td>${p.riego===true?'Sí':p.riego===false?'No':'—'}</td></tr>
       `).join('')}</tbody></table>`;
   }
 
@@ -1211,7 +1225,7 @@
     const box = document.getElementById('infoproyecto-lista');
     if (list.length === 0){ box.innerHTML = `<div class="empty-note">Sin resultados</div>`; return; }
     box.innerHTML = `<table><tbody>${list.map(p => `
-      <tr class="${p.id===infoProyectoSel?'row-sel':''}" style="cursor:pointer;" onclick="verInfoProyecto('${p.id}')"><td class="mono">${p.proyecto}</td><td><button class="link-btn">${p.id===infoProyectoSel?'Ver detalle ↓':'Ver detalle →'}</button></td></tr>
+      <tr class="${p.id===infoProyectoSel?'row-sel':''}" style="cursor:pointer;" onclick="verInfoProyecto('${p.id}')"><td class="mono">${escG(p.proyecto)}</td><td><button class="link-btn">${p.id===infoProyectoSel?'Ver detalle ↓':'Ver detalle →'}</button></td></tr>
     `).join('')}</tbody></table>`;
   }
 
@@ -1323,8 +1337,8 @@
 
     const colorTipo = t => ({Herbicida:'#F2B134', Insecticida:'#EF6A6A', Fungicida:'#8B7BD8'})[t] || '#4C86C6';
     const aplic = [
-      ...protocolo.map(a => ({ f:a.fecha, cat:'Protocolo', titulo:`Aplicación ${a.n_aplicacion} · ${a.producto||'—'}`, dosis:a.dosis, color:'#1F9D7C' })),
-      ...libres.map(a => ({ f:a.fecha, cat:a.tipo||'Otro', titulo:`${a.producto||'—'}`, dosis:a.dosis, color:colorTipo(a.tipo) })),
+      ...protocolo.map(a => ({ f:a.fecha, cat:'Protocolo', titulo:`Aplicación ${a.n_aplicacion} · ${escG(a.producto||'—')}`, dosis:a.dosis, color:'#1F9D7C' })),
+      ...libres.map(a => ({ f:a.fecha, cat:a.tipo||'Otro', titulo:`${escG(a.producto||'—')}`, dosis:a.dosis, color:colorTipo(a.tipo) })),
     ].sort((x,y) => String(x.f||'').localeCompare(String(y.f||'')));
 
     const detalleTabla = (cab, filas) => filas.length ? `<details class="ip-det"><summary>Ver tabla de registros</summary><div class="table-scroll" style="margin-top:8px;"><table><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${filas.map(r=>`<tr>${r.map(x=>`<td class="mono">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
@@ -1488,7 +1502,7 @@
       data.forEach(t => {
         if (!t.geojson) return;
         const layer = L.geoJSON(t.geojson, { style:{ color:'#e3a94a', weight:2, fillOpacity:0.2 } })
-          .bindPopup(`<b>${t.proyecto_provisorio || t.tipo_material}</b><br>${(t.superficie_lote_ha||0).toFixed(3)} ha`)
+          .bindPopup(`<b>${escG(t.proyecto_provisorio || t.tipo_material)}</b><br>${(t.superficie_lote_ha||0).toFixed(3)} ha`)
           .addTo(mapaLeaflet);
         mapaLayers.push(layer);
         bounds.push(layer.getBounds());
@@ -1496,7 +1510,7 @@
     }
     conCoords.forEach(p => {
       const marker = L.circleMarker([p.lat, p.lng], { radius:7, color:'#2f6fa0', weight:2, fillColor:'#5b9bd5', fillOpacity:0.85 })
-        .bindPopup(`<b>${p.proyecto}</b><br><span style="color:#888;">punto de referencia, no el contorno del lote</span>`)
+        .bindPopup(`<b>${escG(p.proyecto)}</b><br><span style="color:#888;">punto de referencia, no el contorno del lote</span>`)
         .addTo(mapaLeaflet);
       mapaLayers.push(marker);
       bounds.push(L.latLngBounds([p.lat,p.lng],[p.lat,p.lng]));
@@ -1515,7 +1529,7 @@
         const layer = L.geoJSON(pc.poligono, { style:{ color, weight:1, fillOpacity:0.75, fillColor:color } })
           .addTo(mapaLeaflet);
         if (pc.tipo === 'parcela'){
-          layer.bindPopup(`<b>${pc.matid || '—'}</b><br>${pc.tablon || ''}<br><span style="color:#888;">${pc.evento || 'Convencional'}</span>`);
+          layer.bindPopup(`<b>${escG(pc.matid || '—')}</b><br>${pc.tablon || ''}<br><span style="color:#888;">${pc.evento || 'Convencional'}</span>`);
         }
         mapaLayers.push(layer);
         bounds.push(layer.getBounds());
@@ -1523,7 +1537,7 @@
     }
 
     document.getElementById('mapa-count-badge').textContent = (data?.length||0) + conCoords.length + (parcelas?.length||0);
-    if (error && conCoords.length === 0 && !perimetro && (!parcelas || parcelas.length === 0)){ lista.innerHTML = `<div class="empty-note">Error: ${error.message}</div>`; return; }
+    if (error && conCoords.length === 0 && !perimetro && (!parcelas || parcelas.length === 0)){ lista.innerHTML = `<div class="empty-note">Error: ${escG(error.message)}</div>`; return; }
     if ((!data || data.length === 0) && conCoords.length === 0 && !perimetro && (!parcelas || parcelas.length === 0)){ lista.innerHTML = `<div class="empty-note">Sin lotes trackeados, mapa real ni coordenadas para esta campaña.</div>`; return; }
 
     if (bounds.length){
@@ -1535,7 +1549,7 @@
 
     const filasPoligonos = (data||[]).map(t => `
       <div class="reg-row" style="padding:9px 0; border-bottom:1px solid var(--line); font-size:12.5px;">
-        <b>${t.proyecto_provisorio || t.tipo_material}</b> <span style="color:var(--soil-500); font-size:10.5px;">(lote trackeado)</span><br>
+        <b>${escG(t.proyecto_provisorio || t.tipo_material)}</b> <span style="color:var(--soil-500); font-size:10.5px;">(lote trackeado)</span><br>
         <span style="color:var(--soil-500);">${(t.superficie_lote_ha||0).toFixed(3)} ha · ${fechaLegible(t.fecha)}</span>
       </div>
     `).join('');
@@ -1565,7 +1579,7 @@
 
     const filasMarcadores = conCoords.map(p => `
       <div class="reg-row" style="padding:9px 0; border-bottom:1px solid var(--line); font-size:12.5px;">
-        <b>${p.proyecto}</b> <span style="color:var(--soil-500); font-size:10.5px;">(punto de referencia)</span><br>
+        <b>${escG(p.proyecto)}</b> <span style="color:var(--soil-500); font-size:10.5px;">(punto de referencia)</span><br>
       </div>
     `).join('');
     lista.innerHTML = resumenMapaReal + filasPoligonos + filasMarcadores
@@ -1699,7 +1713,7 @@
             divs += `<div class="sc" style="grid-column:${colCursor}/${colCursor+1};grid-row:${gridRowIdx}/${gridRowIdx+1};background:#b39ddb;color:#311b92;">CH</div>`;
           } else {
             const textColor = cell.color === '#2e7d32' ? 'white' : '#1b5e20';
-            divs += `<div class="sc" style="grid-column:${colCursor}/${colCursor+1};grid-row:${gridRowIdx}/${gridRowIdx+1};background:${cell.color};color:${textColor};" title="${cell.matid}|S${cell.numero}"><span>${cell.numero}</span></div>`;
+            divs += `<div class="sc" style="grid-column:${colCursor}/${colCursor+1};grid-row:${gridRowIdx}/${gridRowIdx+1};background:${cell.color};color:${textColor};" title="${escG(cell.matid)}|S${cell.numero}"><span>${cell.numero}</span></div>`;
           }
           colCursor++;
         }
@@ -1718,12 +1732,12 @@
       divs += `<div class="rc" style="grid-column:${c}/${c+1};grid-row:${lastRowIdx}/${lastRowIdx+1};">R</div>`;
     }
 
-    const eventoLabel = bloque.map(t=>t._evento).filter((v,i,a)=>a.indexOf(v)===i).join('; ');
-    const proyectosLabel = bloque.map(t=>t.proyecto).join(' · ');
+    const eventoLabel = bloque.map(t=>t._evento).filter((v,i,a)=>a.indexOf(v)===i).map(escG).join('; ');
+    const proyectosLabel = bloque.map(t=>escG(t.proyecto)).join(' · ');
 
     return `<div class="bloque">
 <div class="bh"><span class="eb">🔷 Bloque ${idxBloque+1}</span><span class="bp">${eventoLabel}</span><span class="bp">${proyectosLabel}</span></div>
-<div class="bt"><div style="width:18px;flex-shrink:0;"></div>${bloque.map((t,i)=>`${i>0?'<div style="width:18px;flex-shrink:0;"></div>':''}<div class="tw" style="width:${t.ancho*30}px;flex-shrink:0;overflow:hidden;"><div class="tt" style="width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;">${t.proyecto}</div></div>`).join('')}<div style="width:18px;flex-shrink:0;"></div></div>
+<div class="bt"><div style="width:18px;flex-shrink:0;"></div>${bloque.map((t,i)=>`${i>0?'<div style="width:18px;flex-shrink:0;"></div>':''}<div class="tw" style="width:${t.ancho*30}px;flex-shrink:0;overflow:hidden;"><div class="tt" style="width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;">${escG(t.proyecto)}</div></div>`).join('')}<div style="width:18px;flex-shrink:0;"></div></div>
 <div class="tg" style="display:grid;grid-template-columns:${gridCols};grid-template-rows:${gridRows};gap:1px;background:#9e9e9e;border:2px solid #444;">${divs}</div>
 </div>`;
   }
@@ -1741,7 +1755,7 @@
       sb.from('lm_proyectos').select('id, proyecto, nombre_linea, status').eq('campana', campanaActual).order('proyecto'),
     ]);
 
-    if (errProy){ container.innerHTML = `<div class="empty-note">Error: ${errProy.message}</div>`; return; }
+    if (errProy){ container.innerHTML = `<div class="empty-note">Error: ${escG(errProy.message)}</div>`; return; }
     if (!proyectos || proyectos.length === 0){ container.innerHTML = `<div class="empty-note">Sin proyectos para esta campaña.</div>`; return; }
     if (!config){ container.innerHTML = `<div class="empty-note">No hay configuración de esquema subida para esta campaña todavía (se sube desde Plano de Siembra, botón "Subir config del esquema").</div>`; return; }
 
@@ -1753,7 +1767,7 @@
       .from('lm_familias_planificadas')
       .select('proyecto_id, matid, evento')
       .in('proyecto_id', proyectoIds));
-    if (errFam){ container.innerHTML = `<div class="empty-note">Error: ${errFam.message}</div>`; return; }
+    if (errFam){ container.innerHTML = `<div class="empty-note">Error: ${escG(errFam.message)}</div>`; return; }
     if (!familias || familias.length === 0){ container.innerHTML = `<div class="empty-note">Sin familias planificadas para esta campaña.</div>`; return; }
 
     // Agrupar por proyecto+matid -> contar surcos (una fila en
@@ -1823,7 +1837,7 @@
     resumen.textContent = `${proyectos.length - bajas.size} proyectos activos · ${filasTodas.reduce((s,r)=>s+r.surcos,0)} surcos totales${bajasTxt}`;
     container.innerHTML = `<div id="esq-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px;">${grupos.map((g,i) => `
         <button class="esq-chip" data-i="${i}" onclick="mostrarGrupoEsquema(${i})">
-          <b>${g.titulo}</b><span>${g.nProy} proy · ${g.surcos} surcos</span></button>`).join('')}</div>
+          <b>${escG(g.titulo)}</b><span>${g.nProy} proy · ${g.surcos} surcos</span></button>`).join('')}</div>
       <div id="esq-contenido"></div>`;
     mostrarGrupoEsquema(0);
   }
@@ -1919,14 +1933,14 @@
 
     const { data, error } = await sb.from('lm_resultados_calidad').select('*').in('proyecto_id', ids).order('fecha', {ascending:false});
     document.getElementById('calidad-count-badge').textContent = (data||[]).length;
-    if (error){ box.innerHTML = `<div class="empty-note">Error: ${error.message}</div>`; return; }
+    if (error){ box.innerHTML = `<div class="empty-note">Error: ${escG(error.message)}</div>`; return; }
     if (!data || data.length === 0){ box.innerHTML = `<div class="empty-note">Sin resultados de calidad todavía</div>`; return; }
 
     box.innerHTML = `<table>
       <thead><tr><th>Proyecto</th><th>IL</th><th>SNP</th><th>Zygo</th><th>SQC</th><th>Decisión</th><th>Fecha</th></tr></thead>
       <tbody>${data.map(r => `
-        <tr><td class="mono">${nombreProyecto(r.proyecto_id)}</td><td>${r.il||'—'}</td><td>${r.snp||'—'}</td><td>${r.zygo||'—'}</td><td>${r.sqc||'—'}</td>
-        <td><span class="status-pill ${r.decision==='Avanza'?'status-cosechado':'status-sinsembrar'}">${r.decision||'—'}</span></td>
+        <tr><td class="mono">${nombreProyecto(r.proyecto_id)}</td><td>${escG(r.il||'—')}</td><td>${escG(r.snp||'—')}</td><td>${r.zygo||'—'}</td><td>${r.sqc||'—'}</td>
+        <td><span class="status-pill ${r.decision==='Avanza'?'status-cosechado':'status-sinsembrar'}">${escG(r.decision||'—')}</span></td>
         <td class="mono">${fechaLegible(r.fecha)}</td></tr>
       `).join('')}</tbody></table>`;
   }
@@ -1959,7 +1973,7 @@
     if (!rows || rows.length === 0){ box.innerHTML = `<div class="empty-note">Sin fotos todavía</div>`; return; }
     box.innerHTML = rows.map(r => {
       const m = mapFn(r);
-      return `<div class="photo-card"><img src="${r.foto_url}" loading="lazy"><div class="photo-meta"><b>${m.titulo||'—'}</b>${m.sub}</div></div>`;
+      return `<div class="photo-card"><img src="${escG(r.foto_url)}" loading="lazy"><div class="photo-meta"><b>${escG(m.titulo||'—')}</b>${escG(m.sub)}</div></div>`;
     }).join('');
   }
 
@@ -2133,7 +2147,7 @@
         const ant = vis[i-1];
         const camino = (ant && ant.grupo === f.grupo && ant.bloque != null && f.bloque != null && ant.bloque !== f.bloque)
           ? `<tr class="rf-camino"><td colspan="8">Camino</td></tr>` : '';
-        return camino + `<tr class="h-${f.herbicida}"><td>${escH(f.proyecto)}</td><td><b>${RF_NOMBRE[f.herbicida]}</b></td><td>${RF_EVENTO[f.herbicida]}</td><td>${escH(f.fuente || '')}</td><td class="rf-obs">${escH(f.obs || '')}</td><td>${rfCelda(f,'onduty')}</td><td>${rfCelda(f,'sulfo')}</td><td>${rfCelda(f,'liberty')}</td></tr>`;
+        return camino + `<tr class="h-${escG(f.herbicida)}"><td>${escH(f.proyecto)}</td><td><b>${RF_NOMBRE[f.herbicida]}</b></td><td>${RF_EVENTO[f.herbicida]}</td><td>${escH(f.fuente || '')}</td><td class="rf-obs">${escH(f.obs || '')}</td><td>${rfCelda(f,'onduty')}</td><td>${rfCelda(f,'sulfo')}</td><td>${rfCelda(f,'liberty')}</td></tr>`;
       }).join('') +
       `</tbody></table>`;
     document.getElementById('rf-leg').innerHTML = `<span><i style="background:#e5f0f8"></i>Liberty + sulfosato</span><span><i style="background:#fdf3dc"></i>Onduty</span><span><i style="background:#f1f1ef"></i>Convencional</span><span><i style="background:#e6f5ea"></i>Triple evento</span><span>Chip verde = aplicado (fecha registrada) · naranja = pendiente · — = no corresponde</span>`;
@@ -2316,13 +2330,13 @@
 
     const { data, error } = await sb.from('lm_lecturas_protocolo').select('*').in('proyecto_id', ids).order('fecha', { ascending:false });
     document.getElementById('lecturas-count-badge').textContent = (data||[]).length;
-    if (error){ box.innerHTML = `<div class="empty-note">Error: ${error.message}</div>`; return; }
+    if (error){ box.innerHTML = `<div class="empty-note">Error: ${escG(error.message)}</div>`; return; }
     if (!data || data.length === 0){ box.innerHTML = `<div class="empty-note">Sin lecturas de protocolo cargadas</div>`; return; }
 
     box.innerHTML = `<table>
       <thead><tr><th>Proyecto</th><th>MAT ID</th><th>Fecha</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
       <tbody>${data.map(r => `
-        <tr><td class="mono">${nombreProyecto(r.proyecto_id)}</td><td class="mono">${r.matid||'—'}</td><td class="mono">${fechaLegible(r.fecha)}</td>
+        <tr><td class="mono">${nombreProyecto(r.proyecto_id)}</td><td class="mono">${escG(r.matid||'—')}</td><td class="mono">${fechaLegible(r.fecha)}</td>
         <td class="mono">${r.cantidad_0??0}</td><td class="mono">${r.cantidad_1??0}</td><td class="mono">${r.cantidad_2??0}</td>
         <td class="mono">${r.cantidad_3??0}</td><td class="mono">${r.cantidad_4??0}</td><td class="mono">${r.cantidad_5??0}</td></tr>
       `).join('')}</tbody></table>`;
@@ -2348,7 +2362,7 @@
   // Nombre de línea, fechas clave, más el carrusel de fotos de
   // Recuento de espigas de cada proyecto.
   function iniciarComparacion(){
-    const opciones = proyectosCache.map(p => `<option value="${p.id}">${p.proyecto}</option>`).join('');
+    const opciones = proyectosCache.map(p => `<option value="${p.id}">${escG(p.proyecto)}</option>`).join('');
     const selA = document.getElementById('comp-proyecto-a');
     const selB = document.getElementById('comp-proyecto-b');
     selA.innerHTML = opciones;
@@ -2405,11 +2419,11 @@
     if (!a || !b){ box.innerHTML = `<div class="empty-note">Elegí dos proyectos</div>`; return; }
 
     const fila = (label, va, vb) => `<tr><td>${label}</td><td class="mono">${va}</td><td class="mono">${vb}</td></tr>`;
-    const galeria = f => f.length ? `<div class="gallery">${f.map(x => `<div class="photo-card"><img src="${x.foto_url}" loading="lazy"><div class="photo-meta"><b>${x.matid_cosecha||'—'}</b>${fechaLegible(x.fecha)}</div></div>`).join('')}</div>` : `<div class="empty-note">Sin fotos</div>`;
+    const galeria = f => f.length ? `<div class="gallery">${f.map(x => `<div class="photo-card"><img src="${escG(x.foto_url)}" loading="lazy"><div class="photo-meta"><b>${escG(x.matid_cosecha||'—')}</b>${fechaLegible(x.fecha)}</div></div>`).join('')}</div>` : `<div class="empty-note">Sin fotos</div>`;
 
     box.innerHTML = `
       <table>
-        <thead><tr><th></th><th>${a.proyecto}</th><th>${b.proyecto}</th></tr></thead>
+        <thead><tr><th></th><th>${escG(a.proyecto)}</th><th>${escG(b.proyecto)}</th></tr></thead>
         <tbody>
           ${fila('Familias sembradas', a.familiasSembradas, b.familiasSembradas)}
           ${fila('Familias descartadas', a.familiasDescartadas, b.familiasDescartadas)}
@@ -2422,8 +2436,8 @@
         </tbody>
       </table>
       <div class="comp-cols" style="margin-top:16px;">
-        <div><div class="comp-col-title">Recuento de espigas — ${a.proyecto}</div>${galeria(a.fotos)}</div>
-        <div><div class="comp-col-title">Recuento de espigas — ${b.proyecto}</div>${galeria(b.fotos)}</div>
+        <div><div class="comp-col-title">Recuento de espigas — ${escG(a.proyecto)}</div>${galeria(a.fotos)}</div>
+        <div><div class="comp-col-title">Recuento de espigas — ${escG(b.proyecto)}</div>${galeria(b.fotos)}</div>
       </div>
     `;
   }
@@ -2445,7 +2459,7 @@
 
     // proyectos de la campaña elegida (id -> nombre)
     const { data: proys, error: eP } = await sb.from('lm_proyectos').select('id, proyecto, campana').eq('campana', campanaActual);
-    if (eP){ box.innerHTML = `<div class="empty-note">Error: ${eP.message}</div>`; return; }
+    if (eP){ box.innerHTML = `<div class="empty-note">Error: ${escG(eP.message)}</div>`; return; }
     const nombreProy = {}; (proys || []).forEach(p => nombreProy[p.id] = p.proyecto);
     const ids = Object.keys(nombreProy);
 
@@ -2464,7 +2478,7 @@
         }
       }
     }
-    if (error){ box.innerHTML = `<div class="empty-note">Error: ${error.message}</div>`; return; }
+    if (error){ box.innerHTML = `<div class="empty-note">Error: ${escG(error.message)}</div>`; return; }
 
     // legible: nombre del proyecto en lugar de ids, operarios por nombre
     const nomOp = id => { const o = (session.operariosCache || []).find(x => x.id === id); return o ? o.nombre_completo : id; };
@@ -2515,7 +2529,7 @@
     const meta = card && card.querySelector('.photo-meta, .b');
     if (!meta) return '';
     const b = meta.querySelector('b');
-    return (b ? `<b>${b.textContent}</b>` : '') + (meta.textContent || '').replace(b ? b.textContent : '', '').trim();
+    return (b ? `<b>${escG(b.textContent)}</b>` : '') + escG((meta.textContent || '').replace(b ? b.textContent : '', '').trim());
   }
   function abrirVisor(img){
     const cont = img.closest('.gallery, .ip-obs') || document;
@@ -2556,7 +2570,7 @@
     if (e.key === 'ArrowRight') visorMover(1);
   });
 
-  cargarOperariosDash();
+  iniciarLoginDash();
 </script>
 <div id="lb" onclick="if(event.target===this)cerrarVisor()">
   <div id="lb-x" onclick="cerrarVisor()">×</div>
