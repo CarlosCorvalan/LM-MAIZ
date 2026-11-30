@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#1f5c33">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <style>
   :root{
     --paper-100:#ffffff; --paper-200:#eef1ec;
@@ -273,9 +273,9 @@
       <header>
         <div class="brand">🌽 LM Maíz</div>
         <div class="proyecto">${esc(proyecto.proyecto)}</div>
-        <div class="linea">Campaña ${proyecto.campana || '—'}</div>
+        <div class="linea">Campaña ${esc(proyecto.campana || '—')}</div>
         ${matid ? `<div class="matid">MATID: ${esc(matid)}</div>` : ''}
-        <div><span class="status-pill ${statusClass(proyecto.status)}">${proyecto.status || 'Sin status'}</span></div>
+        <div><span class="status-pill ${statusClass(proyecto.status)}">${esc(proyecto.status || 'Sin status')}</span></div>
       </header>
       <div class="share noprint">
         <button class="s-wsp" onclick="compartirFicha('wsp')">📲 WhatsApp</button>
@@ -331,7 +331,7 @@
       html += `<div class="card"><h2>Recuentos especiales</h2>`;
       if (recEsp && recEsp.length > 0){
         recEsp.forEach(r => {
-          html += `<div class="row"><span class="rl">${r.motivo || 'Sin motivo'}</span><span class="rv">Muy ${r.cantidad_muy_afectadas??0} · Media ${r.cantidad_medianamente_afectadas??0} · Poco ${r.cantidad_poco_afectadas??0}</span></div>`;
+          html += `<div class="row"><span class="rl">${esc(r.motivo || 'Sin motivo')}</span><span class="rv">Muy ${r.cantidad_muy_afectadas??0} · Media ${r.cantidad_medianamente_afectadas??0} · Poco ${r.cantidad_poco_afectadas??0}</span></div>`;
         });
       } else {
         html += `<div class="empty">Sin recuentos especiales para este MATID.</div>`;
@@ -354,7 +354,7 @@
     html += `<div class="card sky"><h2>Aplicaciones de Protocolo (proyecto)</h2>`;
     if (aplicProtocolo && aplicProtocolo.length > 0){
       aplicProtocolo.forEach(a => {
-        html += `<div class="row"><span class="rl">Aplic. ${a.n_aplicacion} — ${a.producto || '—'}</span><span class="rv">${a.dosis ?? '—'} · ${fechaLegible(a.fecha)}</span></div>`;
+        html += `<div class="row"><span class="rl">Aplic. ${a.n_aplicacion} — ${esc(a.producto || '—')}</span><span class="rv">${a.dosis ?? '—'} · ${fechaLegible(a.fecha)}</span></div>`;
       });
     } else {
       html += `<div class="empty">Sin aplicaciones de protocolo cargadas.</div>`;
@@ -365,7 +365,7 @@
     html += `<div class="card sky"><h2>Protección de Cultivos (proyecto)</h2>`;
     if (aplicLibres && aplicLibres.length > 0){
       aplicLibres.forEach(a => {
-        html += `<div class="row"><span class="rl">${a.tipo || '—'} — ${a.producto || '—'}</span><span class="rv">${fechaLegible(a.fecha)}</span></div>`;
+        html += `<div class="row"><span class="rl">${esc(a.tipo || '—')} — ${esc(a.producto || '—')}</span><span class="rv">${fechaLegible(a.fecha)}</span></div>`;
       });
     } else {
       html += `<div class="empty">Sin aplicaciones libres cargadas.</div>`;
@@ -664,6 +664,8 @@
   // Usuarios de LM Maíz: entran con su mail y contraseña.
   // Invitados de la compañía: mail @syngenta.com + la contraseña de invitado que se les envía antes de la visita
   // (es la contraseña de una cuenta compartida "invitado" creada en Supabase Auth).
+  // Ojo: el chequeo del dominio es solo de interfaz. Lo que protege los datos es la base:
+  // la cuenta invitado es de SOLO LECTURA (RLS). Conviene cambiar su contraseña después de cada visita.
   const GUEST_EMAIL = 'invitado@lmmaiz.com';
   const DOMINIO_OK = '@syngenta.com';
 

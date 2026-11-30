@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LM Maíz · Proyectos por campaña</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <style>
 :root{--green:#1f6b3f;--green2:#2f8b55;--ink:#183028;--muted:#6d7c76;--bg:#edf4ee;--card:#fff;--line:#dbe6de;--danger:#b93838;--ok:#237548;--amber:#a86f0b}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#287b49,#164d35);min-height:100vh;font-family:Inter,Arial,sans-serif;color:var(--ink)}
@@ -17,9 +17,8 @@
 <div class="wrap">
 <section id="login" class="card login">
   <div class="brand"><div class="logo">LM</div><h1>Proyectos históricos por campaña</h1><p>Preparar el maestro que luego utilizará admin_historico para importar el Excel.</p></div>
-  <label class="small">¿Quién sos?</label>
-  <div id="users" class="grid-users" style="margin-top:8px"><div class="small">Cargando usuarios…</div></div>
-  <div class="field hidden" id="passBox"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Ingresá tu contraseña"></div>
+  <div class="field" id="emailBox"><label for="email">Mail</label><input id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="tu mail"></div>
+  <div class="field" id="passBox"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Ingresá tu contraseña"></div>
   <div class="actions" style="margin-top:16px"><button id="loginBtn" class="btn" type="button">Ingresar</button></div>
   <div id="loginMsg" class="error"></div>
 </section>
@@ -44,14 +43,19 @@ function msg(text,kind=''){ $('status').textContent=text; $('status').className=
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function norm(v){return String(v??'').trim();}
 function key(c,p){return c+'|||'+p;}
-async function loadUsers(){
-  const {data,error}=await db.from('lm_operarios').select('id,nombre_completo,rol,email').eq('activo',true).order('nombre_completo');
-  if(error){$('users').innerHTML='<div class="error">No se pudieron cargar los usuarios: '+esc(error.message)+'</div>';return;}
-  users=data||[]; if(!users.length){$('users').innerHTML='<div class="error">No hay usuarios activos.</div>';return;}
-  $('users').innerHTML=users.map(u=>`<button class="user-btn" type="button" data-id="${esc(u.id)}">${esc(u.nombre_completo)}<div class="user-role">${esc(u.rol||'')}</div></button>`).join('');
-  document.querySelectorAll('.user-btn').forEach(b=>b.addEventListener('click',()=>{selectedUser=users.find(u=>String(u.id)===b.dataset.id);document.querySelectorAll('.user-btn').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$('passBox').classList.remove('hidden');$('password').focus();}));
+// Login por mail + contraseña; solo admin/supervisor (la base lo exige igual por RLS).
+async function operarioDeSesion(user){
+  const {data,error}=await db.from('lm_operarios').select('id,nombre_completo,rol,activo').eq('id',user.id).maybeSingle();
+  if(error) throw error; return (data&&data.activo)?data:null;
 }
-$('loginBtn').addEventListener('click',async()=>{ $('loginMsg').textContent=''; if(!selectedUser){$('loginMsg').textContent='Elegí quién sos.';return} const pass=$('password').value; if(!pass){$('loginMsg').textContent='Ingresá tu contraseña.';return} if(!selectedUser.email){$('loginMsg').textContent='El usuario no tiene email cargado.';return} $('loginBtn').disabled=true;$('loginBtn').textContent='Verificando…'; const {error}=await db.auth.signInWithPassword({email:selectedUser.email,password:pass});$('loginBtn').disabled=false;$('loginBtn').textContent='Ingresar';if(error){$('loginMsg').textContent='Email o contraseña incorrectos.';return}$('login').classList.add('hidden');$('app').classList.remove('hidden');});
+async function entrar(user){
+  const op=await operarioDeSesion(user);
+  if(!op||!['admin','supervisor'].includes(op.rol)){await db.auth.signOut();$('loginMsg').textContent='Esta cuenta no tiene rol de administrador o supervisor.';return false;}
+  selectedUser=op; $('login').classList.add('hidden'); $('app').classList.remove('hidden'); return true;
+}
+(async()=>{ try{$('email').value=localStorage.getItem('lm_ultimo_email')||'';}catch(e){} const {data}=await db.auth.getSession(); if(data&&data.session){ try{await entrar(data.session.user);}catch(e){} } })();
+$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click();});
+$('loginBtn').addEventListener('click',async()=>{ $('loginMsg').textContent=''; const email=($('email').value||'').trim().toLowerCase(); const pass=$('password').value; if(!email||!pass){$('loginMsg').textContent='Ingresá tu mail y contraseña.';return} $('loginBtn').disabled=true;$('loginBtn').textContent='Verificando…'; const {data,error}=await db.auth.signInWithPassword({email,password:pass});$('loginBtn').disabled=false;$('loginBtn').textContent='Ingresar';if(error){$('loginMsg').textContent='Email o contraseña incorrectos.';return} try{localStorage.setItem('lm_ultimo_email',email);}catch(e){} $('password').value=''; try{await entrar(data.user);}catch(e){$('loginMsg').textContent='No se pudo leer tu ficha de operario.';} });
 $('logoutBtn').addEventListener('click',async()=>{await db.auth.signOut();location.reload()});
 function findCol(headers,names){const clean=x=>String(x??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');const wanted=names.map(clean);return headers.findIndex(h=>wanted.includes(clean(h)));}
 async function parseFile(file){
@@ -124,6 +128,5 @@ async function loadToSupabase(){
   $('loadBtn').disabled=false;
 }
 $('loadBtn').addEventListener('click',loadToSupabase);
-loadUsers();
 </script>
 </body></html>
