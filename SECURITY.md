@@ -21,3 +21,5 @@ Front-end web estático (HTML/JS). El backend (Supabase) usa seguridad por filas
 escritura requiere autenticación. Este repositorio no debe contener secretos, claves
 secretas, archivos `.env` ni datos de ensayos. Solo pueden figurar la URL del proyecto de
 Supabase y la clave publicable (anon), que es pública por diseño.
+
+Detalle del modelo de permisos y reglas para cambios: ver [SEGURIDAD.md](SEGURIDAD.md).
