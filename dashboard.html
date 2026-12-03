@@ -1337,8 +1337,8 @@
 
     const colorTipo = t => ({Herbicida:'#F2B134', Insecticida:'#EF6A6A', Fungicida:'#8B7BD8'})[t] || '#4C86C6';
     const aplic = [
-      ...protocolo.map(a => ({ f:a.fecha, cat:'Protocolo', titulo:`Aplicación ${a.n_aplicacion} · ${escG(a.producto||'—')}`, dosis:a.dosis, color:'#1F9D7C' })),
-      ...libres.map(a => ({ f:a.fecha, cat:a.tipo||'Otro', titulo:`${escG(a.producto||'—')}`, dosis:a.dosis, color:colorTipo(a.tipo) })),
+      ...protocolo.map(a => ({ f:a.fecha, cat:'Protocolo', titulo:`Aplicación ${a.n_aplicacion} · ${a.producto||'—'}`, dosis:a.dosis, color:'#1F9D7C' })),
+      ...libres.map(a => ({ f:a.fecha, cat:a.tipo||'Otro', titulo:`${a.producto||'—'}`, dosis:a.dosis, unidad:a.unidad, color:colorTipo(a.tipo) })),
     ].sort((x,y) => String(x.f||'').localeCompare(String(y.f||'')));
 
     const detalleTabla = (cab, filas) => filas.length ? `<details class="ip-det"><summary>Ver tabla de registros</summary><div class="table-scroll" style="margin-top:8px;"><table><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${filas.map(r=>`<tr>${r.map(x=>`<td class="mono">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
@@ -1363,7 +1363,7 @@
           <div class="ip-chart" style="height:200px;"><canvas id="chart-aplic"></canvas></div>
           <div class="ip-feed">${[...aplic].reverse().map(a=>`
             <div class="ip-item"><div class="ic" style="background:${a.color}">${esc(a.cat).slice(0,1)}</div>
-              <div><div class="t">${esc(a.titulo)}</div><div class="m">${esc(a.cat)}${a.dosis!=null?' · dosis '+esc(a.dosis):''}</div></div>
+              <div><div class="t">${esc(a.titulo)}</div><div class="m">${esc(a.cat)}${a.dosis!=null?' · dosis '+esc(String(a.dosis).replace('.',','))+(a.unidad?' '+esc(a.unidad):''):''}</div></div>
               <div class="r">${a.f?fechaLegible(a.f):'—'}</div></div>`).join('')}</div>
         </div>` : vacio('Sin aplicaciones cargadas.')}
       </div>
