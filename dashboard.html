@@ -1338,8 +1338,13 @@
     const colorTipo = t => ({Herbicida:'#F2B134', Insecticida:'#EF6A6A', Fungicida:'#8B7BD8'})[t] || '#4C86C6';
     const aplic = [
       ...protocolo.map(a => ({ f:a.fecha, cat:'Protocolo', titulo:`Aplicación ${a.n_aplicacion} · ${a.producto||'—'}`, dosis:a.dosis, color:'#1F9D7C' })),
-      ...libres.map(a => ({ f:a.fecha, cat:a.tipo||'Otro', titulo:`${a.producto||'—'}`, dosis:a.dosis, unidad:a.unidad, color:colorTipo(a.tipo) })),
+      ...agruparAplicaciones(libres).map(g => ({ f:g.fecha, cat:g.tipos.join(' + ') || 'Otro', titulo:g.productos.join(' + '),
+          detalle:g.detalle, multi: g.items.length > 1, dosis: g.items.length === 1 ? g.items[0].dosis : null, unidad: g.items.length === 1 ? g.items[0].unidad : null,
+          color:colorTipo(g.tipos[0]) })),
     ].sort((x,y) => String(x.f||'').localeCompare(String(y.f||'')));
+    // el gráfico cuenta productos por tipo (una mezcla suma en cada tipo que lleva)
+    const cuentaTipos = {}; protocolo.forEach(() => { cuentaTipos.Protocolo = (cuentaTipos.Protocolo||0)+1; });
+    libres.forEach(a => { const k = a.tipo || 'Otro'; cuentaTipos[k] = (cuentaTipos[k]||0)+1; });
 
     const detalleTabla = (cab, filas) => filas.length ? `<details class="ip-det"><summary>Ver tabla de registros</summary><div class="table-scroll" style="margin-top:8px;"><table><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${filas.map(r=>`<tr>${r.map(x=>`<td class="mono">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
     const vacio = t => `<div class="empty-note" style="padding:22px 10px;">${t}</div>`;
@@ -1363,7 +1368,7 @@
           <div class="ip-chart" style="height:200px;"><canvas id="chart-aplic"></canvas></div>
           <div class="ip-feed">${[...aplic].reverse().map(a=>`
             <div class="ip-item"><div class="ic" style="background:${a.color}">${esc(a.cat).slice(0,1)}</div>
-              <div><div class="t">${esc(a.titulo)}</div><div class="m">${esc(a.cat)}${a.dosis!=null?' · dosis '+esc(String(a.dosis).replace('.',','))+(a.unidad?' '+esc(a.unidad):''):''}</div></div>
+              <div><div class="t">${esc(a.titulo)}</div><div class="m">${esc(a.cat)}${a.multi ? ' · '+esc(a.detalle) : (a.dosis!=null?' · dosis '+esc(String(a.dosis).replace('.',','))+(a.unidad?' '+esc(a.unidad):''):'')}</div></div>
               <div class="r">${a.f?fechaLegible(a.f):'—'}</div></div>`).join('')}</div>
         </div>` : vacio('Sin aplicaciones cargadas.')}
       </div>
@@ -1399,7 +1404,7 @@
           scales: ejes(' mm') } });
     }
     if (aplic.length){
-      const cuenta = {}; aplic.forEach(a => { cuenta[a.cat] = (cuenta[a.cat]||0)+1; });
+      const cuenta = cuentaTipos;
       const cats = Object.keys(cuenta);
       chartAplic = new Chart(document.getElementById('chart-aplic'), { type:'doughnut',
         data:{ labels:cats, datasets:[{ data:cats.map(k=>cuenta[k]), backgroundColor:cats.map(k=>k==='Protocolo'?'#1F9D7C':colorTipo(k)), borderWidth:3, borderColor:'#fff', hoverOffset:6 }] },
@@ -1981,6 +1986,22 @@
   // ===== Helpers de recuentos (misma lógica que la ficha del QR) =====
   // Semillas sembradas = surcos planificados (filas de lm_familias_planificadas) x 25 semillas por surco/sobre
   const SEM_POR_SURCO = 25;
+  // Protección de cultivos: los productos de una misma aplicación (mezcla de tanque) comparten aplicacion_id
+  function agruparAplicaciones(libres){
+    const grupos = new Map();
+    (libres || []).forEach(a => {
+      const k = a.aplicacion_id || ('id:' + a.id);
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(a);
+    });
+    return [...grupos.values()].map(items => {
+      const fmt = a => (a.producto || '—') + (a.dosis != null ? ' ' + String(a.dosis).replace('.', ',') + (a.unidad ? ' ' + a.unidad : '') : '');
+      return { fecha: items[0].fecha, items,
+        tipos: [...new Set(items.map(a => a.tipo).filter(Boolean))],
+        productos: items.map(a => a.producto || '—'),
+        detalle: items.map(fmt).join(' · ') };
+    });
+  }
   async function surcosPlanificados(proyectoId){
     const { count } = await sb.from('lm_familias_planificadas').select('id', { count:'exact', head:true }).eq('proyecto_id', proyectoId);
     return count || 0;

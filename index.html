@@ -1612,10 +1612,12 @@
     })).filter(x => x.producto || x.dosis != null || x.tipo);
   }
   // Convierte los valores del formulario en un registro por producto (mismos datos comunes)
-  function filasPorProducto(values){
+  // aplicacionId: identificador común para que se vean como una sola aplicación
+  function filasPorProducto(values, aplicacionId){
     if (!values || !Array.isArray(values.productos)) return [values];
     const { productos, ...comunes } = values;
-    return productos.map(pr => ({ ...comunes, tipo: pr.tipo, producto: pr.producto, dosis: pr.dosis, unidad: pr.unidad }));
+    const extra = productos.length > 1 || aplicacionId ? { aplicacion_id: aplicacionId || crypto.randomUUID() } : {};
+    return productos.map(pr => ({ ...comunes, ...extra, tipo: pr.tipo, producto: pr.producto, dosis: pr.dosis, unidad: pr.unidad }));
   }
 
   function onFotoElegida(id){
@@ -2098,7 +2100,8 @@
     const fotos = extraerFotosPendientes('gn', flatFields(spec));
     // Con varios productos se guarda un registro por producto. Al editar, el primero
     // actualiza el registro existente y los que se agregaron se crean nuevos.
-    const filas = filasPorProducto(values);
+    const editado = esUpdate ? genericListCache.find(r => r.id === genericState.editingId) : null;
+    const filas = filasPorProducto(values, editado && editado.aplicacion_id);
     let res = { ok: true, encolado: false };
     for (let i = 0; i < filas.length; i++){
       const actualiza = esUpdate && i === 0;
@@ -2873,8 +2876,8 @@
       }
     } else {
       const tabla = MASIVA_TABLAS[masivaState.tipo];
-      const filas = filasPorProducto(values);
       for (const pid of ids){
+        const filas = filasPorProducto(values);   // un aplicacion_id distinto por proyecto
         let todoOk = true;
         for (let i = 0; i < filas.length; i++){
           const res = await guardarOEncolar({

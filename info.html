@@ -364,8 +364,13 @@
     // ---- Protección de cultivos (aplicaciones libres) ----
     html += `<div class="card sky"><h2>Protección de Cultivos (proyecto)</h2>`;
     if (aplicLibres && aplicLibres.length > 0){
-      aplicLibres.forEach(a => {
-        html += `<div class="row"><span class="rl">${esc(a.tipo || '—')} — ${esc(a.producto || '—')}</span><span class="rv">${fechaLegible(a.fecha)}</span></div>`;
+      // una fila por aplicación: los productos de una mezcla comparten aplicacion_id
+      const grupos = new Map();
+      aplicLibres.forEach(a => { const k = a.aplicacion_id || ('id:' + a.id); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(a); });
+      [...grupos.values()].forEach(items => {
+        const tipos = [...new Set(items.map(a => a.tipo).filter(Boolean))].join(' + ') || '—';
+        const prods = items.map(a => (a.producto || '—') + (a.dosis != null ? ' ' + String(a.dosis).replace('.', ',') + (a.unidad ? ' ' + a.unidad : '') : '')).join(' + ');
+        html += `<div class="row"><span class="rl">${esc(tipos)} — ${esc(prods)}</span><span class="rv">${fechaLegible(items[0].fecha)}</span></div>`;
       });
     } else {
       html += `<div class="empty">Sin aplicaciones libres cargadas.</div>`;
