@@ -1303,11 +1303,10 @@
     proteccion: {
       title: 'Protección de Cultivos', table: 'lm_aplicaciones_libres', color: 'green',
       orderBy: 'fecha',
-      rowText: r => ({ title: (r.tipo || '—') + ' · ' + (r.producto || '—'), sub: fechaLegible(r.fecha) + (r.dosis != null ? ' · ' + r.dosis : '') }),
+      rowText: r => ({ title: (r.tipo || '—') + ' · ' + (r.producto || '—'), sub: fechaLegible(r.fecha) + (r.dosis != null ? ' · ' + r.dosis + (r.unidad ? ' ' + r.unidad : '') : '') }),
       fields: [
-        { key:'tipo', label:'Tipo', type:'select-fixed', options:['Herbicida','Insecticida','Fungicida'] },
-        { key:'producto', label:'Producto', type:'text', required:true },
-        { key:'dosis', label:'Dosis', type:'number' },
+        // Una aplicación puede llevar varios productos (mezcla de tanque): se guarda un registro por producto
+        { key:'productos', label:'Productos', type:'productos' },
         { key:'metodo_aplicacion', label:'Método de aplicación', type:'select-fixed', options:['Terrestre','Aérea'] },
         { key:'fecha', label:'Fecha', type:'date', required:true, default:hoy },
         { key:'comentario', label:'Comentario', type:'text' },
@@ -1563,6 +1562,11 @@
         <option value="">-Seleccione-</option>${operariosCache.map(o=>`<option value="${esc(o.id)}">${esc(o.nombre_completo)}</option>`).join('')}
       </select></div>`;
     if (f.type === 'select-dynamic') return `<div><div class="field-label">${f.label}</div><select class="field-input" id="${id}"><option value="">-Elegí primero Caracterización-</option></select></div>`;
+    if (f.type === 'productos') return `<div>
+        <div class="field-label">${f.label}</div>
+        <div id="${id}" class="prod-lista"></div>
+        <div class="photo-add" style="margin-top:6px;" onclick="agregarProductoFila('${id}')">＋ Agregar producto</div>
+      </div>`;
     if (f.type === 'photo') return `<div>
         <div class="field-label">${f.label}</div>
         <input type="file" accept="image/*" id="${id}-file" style="display:none;" onchange="onFotoElegida('${id}')">
@@ -1571,6 +1575,47 @@
         <div class="photo-status" id="${id}-status"></div>
       </div>`;
     return '';
+  }
+
+  // ---- Productos de una aplicación (tipo, producto, dosis y unidad por fila) ----
+  const PROD_TIPOS = ['Herbicida','Insecticida','Fungicida'];
+  const PROD_UNIDADES = ['cc/ha','L/ha','g/ha','kg/ha'];
+  function agregarProductoFila(id, v){
+    v = v || {};
+    const cont = document.getElementById(id); if (!cont) return;
+    const fila = document.createElement('div');
+    fila.className = 'prod-fila';
+    fila.style.cssText = 'border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;';
+    const opt = (lista, sel) => '<option value="">-Seleccione-</option>' + lista.map(o => `<option value="${esc(o)}" ${o === sel ? 'selected' : ''}>${esc(o)}</option>`).join('');
+    fila.innerHTML = `
+      <select class="field-input prod-tipo" style="grid-column:1/3">${opt(PROD_TIPOS, v.tipo)}</select>
+      <input type="text" class="field-input prod-producto" placeholder="Producto" style="grid-column:1/3">
+      <input type="text" inputmode="decimal" class="field-input prod-dosis" placeholder="Dosis">
+      <select class="field-input prod-unidad">${opt(PROD_UNIDADES, v.unidad)}</select>
+      <div style="grid-column:1/3;text-align:right;font-size:12.5px;color:var(--alert-500);cursor:pointer;" onclick="quitarProductoFila(this)">Quitar</div>`;
+    fila.querySelector('.prod-producto').value = v.producto || '';
+    fila.querySelector('.prod-dosis').value = v.dosis != null ? String(v.dosis).replace('.', ',') : '';
+    cont.appendChild(fila);
+  }
+  function quitarProductoFila(el){
+    const fila = el.closest('.prod-fila'), cont = fila.parentNode;
+    if (cont.querySelectorAll('.prod-fila').length > 1) fila.remove();
+    else fila.querySelectorAll('input,select').forEach(x => x.value = '');
+  }
+  function leerProductos(id){
+    const cont = document.getElementById(id); if (!cont) return [];
+    return [...cont.querySelectorAll('.prod-fila')].map(f => ({
+      tipo: f.querySelector('.prod-tipo').value || null,
+      producto: f.querySelector('.prod-producto').value.trim(),
+      dosis: parseNumComa(f.querySelector('.prod-dosis').value),
+      unidad: f.querySelector('.prod-unidad').value || null,
+    })).filter(x => x.producto || x.dosis != null || x.tipo);
+  }
+  // Convierte los valores del formulario en un registro por producto (mismos datos comunes)
+  function filasPorProducto(values){
+    if (!values || !Array.isArray(values.productos)) return [values];
+    const { productos, ...comunes } = values;
+    return productos.map(pr => ({ ...comunes, tipo: pr.tipo, producto: pr.producto, dosis: pr.dosis, unidad: pr.unidad }));
   }
 
   function onFotoElegida(id){
@@ -1637,7 +1682,9 @@
       if (f.type === 'matid-select' && session.matidActivo && genericState.matidOptions.includes(session.matidActivo)){
         def = session.matidActivo;
       }
-      if (f.type === 'boolean-pill'){
+      if (f.type === 'productos'){
+        if (el){ el.innerHTML = ''; agregarProductoFila(id); }
+      } else if (f.type === 'boolean-pill'){
         setBoolPill(id, def === undefined ? false : def);
       } else if (el && def !== undefined){
         el.value = def;
@@ -1649,7 +1696,10 @@
     for (const f of fields){
       const id = `${prefix}-${f.key}`;
       const val = row[f.key];
-      if (f.type === 'boolean-pill'){
+      if (f.type === 'productos'){
+        const el = document.getElementById(id);
+        if (el){ el.innerHTML = ''; agregarProductoFila(id, { tipo: row.tipo, producto: row.producto, dosis: row.dosis, unidad: row.unidad }); }
+      } else if (f.type === 'boolean-pill'){
         setBoolPill(id, !!val);
       } else if (f.type === 'photo'){
         if (val){
@@ -1672,6 +1722,14 @@
       const id = `${prefix}-${f.key}`;
       const el = document.getElementById(id);
       if (!el) continue;
+      if (f.type === 'productos'){
+        const lista = leerProductos(id);
+        if (!lista.length){ document.getElementById(errBoxId).textContent = 'Cargá al menos un producto'; return null; }
+        const incompleto = lista.findIndex(x => !x.producto);
+        if (incompleto >= 0){ document.getElementById(errBoxId).textContent = `Producto ${incompleto + 1}: falta el nombre del producto`; return null; }
+        obj[f.key] = lista;
+        continue;
+      }
       let val = el.value;
       if (f.type === 'number') val = parseNumComa(val);
       else if (f.type === 'boolean-pill') val = val === '' ? null : (val === 'true');
@@ -1694,6 +1752,10 @@
       const hayFoto = !!fotosSeleccionadas[id] || (preview && preview.style.display === 'block');
       return hayFoto ? '📷 Foto adjunta' : 'Sin foto';
     }
+    if (f.type === 'productos'){
+      const lista = leerProductos(id);
+      return lista.length ? lista.map(x => `${x.tipo || '—'} · ${x.producto || '—'}${x.dosis != null ? ' · ' + String(x.dosis).replace('.', ',') + (x.unidad ? ' ' + x.unidad : '') : ''}`).join('\n') : '—';
+    }
     const el = document.getElementById(id);
     if (!el) return '—';
     const val = el.value;
@@ -1709,7 +1771,7 @@
     box.innerHTML = fields.map(f => `
       <div class="rev-row">
         <div class="rev-label">${f.label}</div>
-        <div class="rev-value">${esc(formatearValorRevision(f, prefix))}</div>
+        <div class="rev-value" style="white-space:pre-line;">${esc(formatearValorRevision(f, prefix))}</div>
       </div>
     `).join('');
     document.getElementById('revision-error').textContent = '';
@@ -2033,18 +2095,25 @@
     if (!values) return;
 
     const esUpdate = !!genericState.editingId;
-    const row = esUpdate ? { ...values } : { proyecto_id: session.proyectoActivo.id, ...values };
-    for (const k in spec.fixed) row[k] = spec.fixed[k]();
     const fotos = extraerFotosPendientes('gn', flatFields(spec));
-
-    const res = await guardarOEncolar({
-      tabla: spec.table, operacion: esUpdate ? 'update' : 'insert',
-      idExistente: genericState.editingId || null, valores: row,
-      operarioId: session.operario.id, fotos
-    });
-    if (!res.ok){
-      document.getElementById('revision-error').textContent = 'Error al guardar: ' + res.mensaje;
-      return;
+    // Con varios productos se guarda un registro por producto. Al editar, el primero
+    // actualiza el registro existente y los que se agregaron se crean nuevos.
+    const filas = filasPorProducto(values);
+    let res = { ok: true, encolado: false };
+    for (let i = 0; i < filas.length; i++){
+      const actualiza = esUpdate && i === 0;
+      const row = actualiza ? { ...filas[i] } : { proyecto_id: session.proyectoActivo.id, ...filas[i] };
+      for (const k in spec.fixed) row[k] = spec.fixed[k]();
+      const r = await guardarOEncolar({
+        tabla: spec.table, operacion: actualiza ? 'update' : 'insert',
+        idExistente: actualiza ? genericState.editingId : null, valores: row,
+        operarioId: session.operario.id, fotos: i === 0 ? fotos : {}
+      });
+      if (!r.ok){
+        document.getElementById('revision-error').textContent = `Error al guardar${filas.length > 1 ? ' el producto ' + (i + 1) : ''}: ` + r.mensaje;
+        return;
+      }
+      if (r.encolado) res.encolado = true;
     }
     showToast(res.encolado ? 'Sin señal — guardado en el celular, se sincroniza solo' : (esUpdate ? 'Registro actualizado' : 'Registro guardado'));
     genericState.editingId = null;
@@ -2804,12 +2873,17 @@
       }
     } else {
       const tabla = MASIVA_TABLAS[masivaState.tipo];
+      const filas = filasPorProducto(values);
       for (const pid of ids){
-        const res = await guardarOEncolar({
-          tabla, operacion:'insert',
-          valores: { proyecto_id: pid, ...values }, operarioId: session.operario.id, fotos
-        });
-        if (res.ok) ok++; else fallidos.push(pid);
+        let todoOk = true;
+        for (let i = 0; i < filas.length; i++){
+          const res = await guardarOEncolar({
+            tabla, operacion:'insert',
+            valores: { proyecto_id: pid, ...filas[i] }, operarioId: session.operario.id, fotos: i === 0 ? fotos : {}
+          });
+          if (!res.ok) todoOk = false;
+        }
+        if (todoOk) ok++; else fallidos.push(pid);
       }
     }
 
