@@ -639,30 +639,59 @@
 
   function bajarBlob(blob, nombre){
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  // En el celular el PDF tarda unos segundos: cuando termina, el navegador ya no lo toma como
+  // respuesta al toque y bloquea la descarga/compartir. Por eso: 1er toque genera el PDF y
+  // avisa; 2do toque (gesto nuevo) descarga o comparte. En PC se descarga de una.
+  let pdfListo = null;   // { blob, nombre }
+  const esCelular = () => matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const TXT = { wsp:'📲 WhatsApp', mail:'✉ Mail', pdf:'⬇ PDF' };
+  function estadoBotones(modo){
+    document.querySelectorAll('.share button').forEach(b => {
+      const canal = (b.getAttribute('onclick') || '').match(/compartirFicha\('(\w+)'\)/);
+      const c = canal ? canal[1] : '';
+      b.disabled = modo === 'generando';
+      b.textContent = modo === 'generando' ? (c === 'pdf' ? 'Generando PDF…' : '…')
+                    : modo === 'listo' ? (c === 'pdf' ? '✅ Tocá para descargar' : '✅ ' + TXT[c])
+                    : TXT[c];
+    });
+  }
+  async function entregar(canal, blob, nombre){
+    const link = location.href;
+    const titulo = 'Ficha ' + (new URLSearchParams(location.search).get('p') || '');
+    if (canal === 'pdf'){ bajarBlob(blob, nombre); return; }
+    const file = new File([blob], nombre, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], title: titulo, text: titulo + ' — ' + link }); return; }
+      catch(e){ if (e && e.name === 'AbortError') return; }
+    }
+    // Sin compartir de archivos (ej. PC): baja el PDF y abre el canal con el link
+    bajarBlob(blob, nombre);
+    const txt = encodeURIComponent(titulo + ' — ' + link);
+    if (canal === 'wsp') window.open('https://wa.me/?text=' + txt, '_blank');
+    else window.location.href = 'mailto:?subject=' + encodeURIComponent(titulo) + '&body=' + txt;
   }
 
   async function compartirFicha(canal){
-    const btns = document.querySelectorAll('.share button'); btns.forEach(b => b.disabled = true);
     const nombre = nombrePdf();
-    const link = location.href;
-    const titulo = 'Ficha ' + (new URLSearchParams(location.search).get('p') || '');
+    // 2do toque: el PDF ya está armado, se entrega con el gesto nuevo
+    if (pdfListo && pdfListo.nombre === nombre){
+      await entregar(canal, pdfListo.blob, nombre);
+      return;
+    }
+    estadoBotones('generando');
     try {
       const blob = await generarPdfBlob();
-      if (canal === 'pdf'){ bajarBlob(blob, nombre); return; }
-      const file = new File([blob], nombre, { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })){
-        try { await navigator.share({ files: [file], title: titulo, text: titulo + ' — ' + link }); return; }
-        catch(e){ if (e && e.name === 'AbortError') return; }
-      }
-      // Sin compartir de archivos (ej. PC): baja el PDF y abre el canal con el link
-      bajarBlob(blob, nombre);
-      const txt = encodeURIComponent(titulo + ' — ' + link);
-      if (canal === 'wsp') window.open('https://wa.me/?text=' + txt, '_blank');
-      else window.location.href = 'mailto:?subject=' + encodeURIComponent(titulo) + '&body=' + txt;
+      pdfListo = { blob, nombre };
+      if (esCelular()){ estadoBotones('listo'); return; }   // esperar el 2do toque
+      estadoBotones('normal');
+      await entregar(canal, blob, nombre);
     } catch(e){
+      estadoBotones('normal');
       alert('No se pudo generar el PDF: ' + (e && e.message ? e.message : e));
-    } finally { btns.forEach(b => b.disabled = false); }
+    }
   }
 
   // ===== Acceso restringido =====
