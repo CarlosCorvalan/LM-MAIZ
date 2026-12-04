@@ -1569,8 +1569,7 @@
       </div>`;
     if (f.type === 'photo') return `<div>
         <div class="field-label">${f.label}</div>
-        <input type="file" accept="image/*" id="${id}-file" style="display:none;" onchange="onFotoElegida('${id}')">
-        <div class="photo-add" onclick="document.getElementById('${id}-file').click()">📷 Tocar para sacar/elegir foto</div>
+        ${fotoBotones(id)}
         <img class="photo-preview" id="${id}-preview">
         <div class="photo-status" id="${id}-status"></div>
       </div>`;
@@ -1620,8 +1619,18 @@
     return productos.map(pr => ({ ...comunes, ...extra, tipo: pr.tipo, producto: pr.producto, dosis: pr.dosis, unidad: pr.unidad }));
   }
 
-  function onFotoElegida(id){
-    const input = document.getElementById(id + '-file');
+  // Dos botones: cámara (capture abre la cámara directo en el celu) y galería.
+  function fotoBotones(id){
+    return `<input type="file" accept="image/*" capture="environment" id="${id}-cam" style="display:none;" onchange="onFotoElegida('${id}', this)">
+        <input type="file" accept="image/*" id="${id}-file" style="display:none;" onchange="onFotoElegida('${id}', this)">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="photo-add" onclick="document.getElementById('${id}-cam').click()">📷 Sacar foto</div>
+          <div class="photo-add" onclick="document.getElementById('${id}-file').click()">🖼️ Galería</div>
+        </div>`;
+  }
+
+  function onFotoElegida(id, input){
+    input = input || document.getElementById(id + '-file');
     const file = input.files[0];
     if (!file) return;
     fotosSeleccionadas[id] = file;
@@ -2269,8 +2278,8 @@
           ${operariosCache.map(o=>`<option value="${esc(o.id)}">${esc(o.nombre_completo)}</option>`).join('')}
         </select>
         <input type="text" class="field-input" id="protocolo-comentario-${n}" placeholder="Comentario" style="margin-bottom:9px;">
-        <input type="file" accept="image/*" id="protocolo-foto-${n}-file" style="display:none;" onchange="onFotoElegida('protocolo-foto-${n}')">
-        <div class="photo-add" onclick="document.getElementById('protocolo-foto-${n}-file').click()">📷 Foto (opcional)</div>
+        <div class="field-label">Foto (opcional)</div>
+        ${fotoBotones('protocolo-foto-' + n)}
         <img class="photo-preview" id="protocolo-foto-${n}-preview">
         <div class="photo-status" id="protocolo-foto-${n}-status"></div>
       </div>
