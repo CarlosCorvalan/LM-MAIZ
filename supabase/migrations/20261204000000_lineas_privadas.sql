@@ -1,0 +1,7 @@
+-- 04/12/2026 · Líneas privadas (aplicado en Supabase con apply_migration: ref_lineas_tri, lineas_lm_privadas, lineas_lm_trigger_mapa)
+-- - ref_lineas_tri: líneas TRI (híbrido, parentales H/M, campo, grower). Lectura: operarios; escritura: admin/supervisor.
+-- - ref_lineas_lm: líneas LM por proyecto (matid null) o por familia. Misma política.
+-- - Triggers BEFORE INSERT/UPDATE en lm_proyectos (nombre_linea), lm_familias_planificadas (linea) y
+--   lm_mapa_parcelas (linea): guardan la línea en ref_lineas_lm y dejan la columna en NULL.
+-- - Vista ref_cruce_lineas_lm_tri (security_invoker): líneas LM usadas como parental en pilotos TRI.
+-- Los datos de las líneas NO se guardan en este repo porque es público.
