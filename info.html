@@ -227,7 +227,7 @@
       { data: aplicProtocolo }, { data: aplicLibres },
       { data: lluvia }, { data: observaciones },
       { data: descarte }, { data: recFeno }, { data: recEsp }, { data: lecturas },
-      { data: feno_all }, { data: esp_all },
+      { data: feno_all }, { data: esp_all }, { data: descartesProy },
     ] = await Promise.all([
       sb.from('lm_siembra').select('*').eq('proyecto_id', pid).maybeSingle(),
       sb.from('lm_floracion').select('*').eq('proyecto_id', pid).maybeSingle(),
@@ -242,6 +242,7 @@
       matid ? sb.from('lm_lecturas_protocolo').select('*').eq('proyecto_id', pid).eq('matid', matid).order('fecha', { ascending:false }) : Promise.resolve({data:[]}),
       sb.from('lm_recuentos_fenologia').select('matid, v2v3, pre_floracion, plantas_polinizadas, plantas_pre_cosecha, fecha').eq('proyecto_id', pid).limit(5000),
       sb.from('lm_recuentos_especiales').select('matid, cantidad_muy_afectadas, cantidad_medianamente_afectadas, cantidad_poco_afectadas').eq('proyecto_id', pid).limit(5000),
+      sb.from('lm_descartes_familia').select('matid_descarte, motivo, fecha, comentario, foto_url').eq('proyecto_id', pid).order('fecha', { ascending:false }),
     ]);
 
     fichaFotos = [];
@@ -382,6 +383,21 @@
       html += graficoLluvia(lluvia);
     } else {
       html += `<div class="card vacia"><h2>Lluvia / Riego</h2><div class="empty">Sin eventos de lluvia/riego cargados.</div></div>`;
+    }
+
+    // ---- Descartes del proyecto (todas las familias descartadas) ----
+    if (descartesProy && descartesProy.length > 0){
+      html += `<div class="card full"><h2>Descartes <span style="margin-left:auto;font-weight:500;color:var(--soil-500);">${descartesProy.length}</span></h2><div class="obs-list">`;
+      descartesProy.forEach(d => {
+        let foto = '';
+        if (d.foto_url){
+          const idx = fichaFotos.length;
+          fichaFotos.push({ src: d.foto_url, cap: 'Descarte ' + (d.matid_descarte || '') + ' · ' + (d.motivo || '') + ' · ' + fechaLegible(d.fecha) });
+          foto = `<div class="obs-foto" onclick="abrirFoto(${idx})"><img src="${esc(d.foto_url)}" crossorigin="anonymous" loading="lazy" alt="" style="max-height:220px;" onerror="if(!this.dataset.r){this.dataset.r=1;this.removeAttribute('crossorigin');this.src=this.src;}"></div>`;
+        }
+        html += `<div class="obs"><div class="obs-fecha">${esc(d.matid_descarte || '—')} · ${fechaLegible(d.fecha)}</div><div class="obs-txt"><b>${esc(d.motivo || 'Sin motivo')}</b>${d.comentario ? ' — ' + esc(d.comentario) : ''}</div>${foto}</div>`;
+      });
+      html += `</div></div>`;
     }
 
     // ---- Observaciones (texto completo + fotos) ----
