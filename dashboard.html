@@ -658,7 +658,7 @@
           <div class="table-scroll" style="margin-top:12px;" id="infoproyecto-lista"><div class="loading">Cargando…</div></div>
         </div>
         <div class="card hidden" id="infoproyecto-general-card">
-          <div class="ip-head"><h2 id="infoproyecto-titulo">—</h2><span class="ip-pill" id="infoproyecto-status"></span></div>
+          <div class="ip-head"><h2 id="infoproyecto-titulo">—</h2><span class="ip-pill" id="infoproyecto-status"></span><a class="btn-ficha" id="infoproyecto-ficha" href="#" target="_blank" rel="noopener" style="margin-left:auto;">📄 Ficha / PDF</a></div>
           <div class="ip-kpis" id="infoproyecto-kpis"></div>
           <div class="ip-steps" id="infoproyecto-timeline"></div>
         </div>
@@ -1238,6 +1238,8 @@
     filtrarInfoProyecto();
     const gen = document.getElementById('infoproyecto-general-card');
     document.getElementById('infoproyecto-titulo').textContent = `${p.proyecto}`;
+    // ficha del proyecto (info.html): desde ahí se descarga o comparte el PDF
+    document.getElementById('infoproyecto-ficha').href = 'info.html?p=' + encodeURIComponent(p.proyecto);
     gen.classList.remove('hidden');
     document.getElementById('infoproyecto-campo-card').classList.remove('hidden');
     document.getElementById('infoproyecto-linea-card').classList.add('hidden');
