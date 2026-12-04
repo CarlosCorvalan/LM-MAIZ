@@ -1963,9 +1963,9 @@
       sb.from('lm_recuento_espigas').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_imagenes_etapas').select('*').in('proyecto_id', ids).not('foto_url','is',null),
     ]);
-    renderGaleria('fotos-descarte', descRes.data, r => ({ titulo: r.matid_descarte, sub: (r.motivo||'—') + ' · ' + fechaLegible(r.fecha) }));
+    renderGaleria('fotos-descarte', descRes.data, r => ({ titulo: r.matid_descarte, sub: nombreProyecto(r.proyecto_id) + ' · ' + (r.motivo||'—') + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
     renderGaleria('fotos-obs', obsRes.data, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: fechaLegible(r.fecha) }));
-    renderGaleria('fotos-espigas', espRes.data, r => ({ titulo: r.matid_cosecha, sub: fechaLegible(r.fecha) }));
+    renderGaleria('fotos-espigas', espRes.data, r => ({ titulo: r.matid_cosecha, sub: nombreProyecto(r.proyecto_id) + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
     renderGaleria('fotos-etapas', etapasRes.data, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: (r.comentario||'—') + ' · ' + fechaLegible(r.fecha) }));
     document.getElementById('fotos-descarte-badge').textContent = (descRes.data||[]).length;
     document.getElementById('fotos-obs-badge').textContent = (obsRes.data||[]).length;
@@ -1978,7 +1978,8 @@
     if (!rows || rows.length === 0){ box.innerHTML = `<div class="empty-note">Sin fotos todavía</div>`; return; }
     box.innerHTML = rows.map(r => {
       const m = mapFn(r);
-      return `<div class="photo-card"><img src="${escG(r.foto_url)}" loading="lazy"><div class="photo-meta"><b>${escG(m.titulo||'—')}</b>${escG(m.sub)}</div></div>`;
+      // nota: comentario del registro (si tiene), debajo de proyecto · motivo · fecha
+      return `<div class="photo-card"><img src="${escG(r.foto_url)}" loading="lazy"><div class="photo-meta"><b>${escG(m.titulo||'—')}</b>${escG(m.sub)}${m.nota ? `<span style="display:block;margin-top:3px;font-style:italic;opacity:.85;">${escG(m.nota)}</span>` : ''}</div></div>`;
     }).join('');
   }
 
