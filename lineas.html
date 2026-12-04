@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Líneas LM · TRI</title>
+<link rel="manifest" href="manifest-lineas.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1f5c33">
+<meta name="robots" content="noindex">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<style>
+  :root{ --g6:#1f5c33; --g5:#2e7d46; --g1:#e6f5ea; --ink:#1c2419; --mut:#6b7268; --line:#e3e6df; --bg:#f4f6f3; --amb:#b7791f; --red:#a34324; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:-apple-system,"Segoe UI",Inter,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header{ position:sticky; top:0; z-index:5; background:linear-gradient(135deg,#1a4d2c,#2e7d46); color:#fff; padding:14px 16px 12px; padding-top:calc(14px + env(safe-area-inset-top)); }
+  .top{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  h1{ font-size:18px; margin:0; font-weight:700; }
+  .sal{ font-size:12.5px; color:#d8efe0; background:none; border:1px solid rgba(255,255,255,.35); border-radius:14px; padding:5px 10px; }
+  #q{ width:100%; margin-top:10px; border:0; border-radius:12px; padding:12px 14px; font-size:16px; }
+  .tabs{ display:flex; gap:6px; margin-top:10px; }
+  .tab{ flex:1; text-align:center; padding:8px 0; border-radius:10px; font-size:14px; font-weight:700; background:rgba(255,255,255,.14); color:#fff; border:0; }
+  .tab.on{ background:#fff; color:var(--g6); }
+  main{ padding:12px 12px 40px; max-width:720px; margin:0 auto; }
+  .info{ font-size:12px; color:var(--mut); margin:2px 4px 10px; }
+  .it{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .cod{ font-family:"JetBrains Mono",ui-monospace,monospace; font-weight:800; font-size:15px; color:var(--g6); }
+  .lin{ font-family:"JetBrains Mono",ui-monospace,monospace; font-size:15px; font-weight:700; margin-top:2px; word-break:break-all; }
+  .sub{ font-size:12.5px; color:var(--mut); margin-top:2px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip{ font-size:12px; background:var(--g1); color:var(--g6); border-radius:12px; padding:3px 9px; font-weight:600; }
+  .par{ display:grid; grid-template-columns:auto 1fr; gap:3px 10px; margin-top:8px; font-size:14px; align-items:baseline; }
+  .par .k{ font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--mut); }
+  .par .v{ font-family:"JetBrains Mono",ui-monospace,monospace; font-weight:700; word-break:break-all; }
+  .par .lm{ font-family:inherit; font-size:11px; font-weight:700; color:#fff; background:var(--g5); border-radius:8px; padding:1px 6px; margin-left:6px; }
+  table.sp{ width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+  .sp th{ text-align:left; font-size:11px; color:var(--mut); font-weight:700; padding:4px 4px; border-bottom:1px solid var(--line); }
+  .sp td{ padding:5px 4px; border-bottom:1px solid #f0f2ee; }
+  .sp td.n{ font-family:"JetBrains Mono",ui-monospace,monospace; text-align:right; white-space:nowrap; }
+  .ok{ color:var(--g5); font-weight:700; } .warn{ color:var(--amb); font-weight:700; } .bad{ color:var(--red); font-weight:700; }
+  .empty{ text-align:center; color:var(--mut); padding:30px 10px; font-size:14px; }
+  /* login */
+  #login{ max-width:380px; margin:40px auto; padding:0 16px; }
+  #login .box{ background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; }
+  #login input{ width:100%; padding:13px; border:1.5px solid var(--line); border-radius:11px; font-size:16px; margin-top:8px; }
+  #login button{ width:100%; margin-top:12px; padding:13px; border:0; border-radius:12px; background:var(--g5); color:#fff; font-weight:700; font-size:15px; }
+  #lmsg{ color:var(--red); font-size:13px; min-height:18px; margin-top:8px; }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <div class="box">
+    <h2 style="margin:0 0 4px;font-size:19px;">Líneas LM · TRI</h2>
+    <div style="font-size:13px;color:var(--mut);">Ingresá con tu usuario de LM Maíz.</div>
+    <input id="email" type="email" autocomplete="username" placeholder="Tu mail" autocapitalize="off" spellcheck="false">
+    <input id="pass" type="password" autocomplete="current-password" placeholder="Contraseña">
+    <button id="btnIn">Entrar</button>
+    <div id="lmsg"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="top"><h1>Líneas LM · TRI</h1><button class="sal" id="btnOut">Salir</button></div>
+    <input id="q" type="search" placeholder="Buscar proyecto, línea, parental o campo…" autocomplete="off" autocapitalize="characters">
+    <div class="tabs"><button class="tab on" data-t="tri">TRI</button><button class="tab" data-t="lm">LM</button></div>
+  </header>
+  <main>
+    <div class="info" id="info"></div>
+    <div id="lista"></div>
+  </main>
+</div>
+
+<script>
+// Los datos NO están en esta página (el repo es público): se leen de Supabase después del login,
+// y solo los operarios de LM pueden leerlos (RLS). Se guarda una copia en el celular para usar sin señal.
+const sb = supabase.createClient("https://aljgksevggwtfndqxoiy.supabase.co", "sb_publishable_IEGX-ej9_w-tksybzT2Vfw_riE98P7m");
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = v => String(v ?? '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const CACHE = 'lineas_cache_v1';
+let D = null, tab = 'tri';
+
+function fecha(iso){ if (!iso) return '—'; const [y,m,d] = String(iso).slice(0,10).split('-'); return `${d}/${m}`; }
+function sgn(n){ if (n == null || n === '') return '—'; n = Math.round(Number(n)); return (n > 0 ? '+' : '') + n; }
+
+async function cargar(){
+  const [lm, tri, tp, sp] = await Promise.all([
+    sb.from('ref_lineas_lm').select('campana, proyecto, matid, linea').is('matid', null).order('proyecto'),
+    sb.from('ref_lineas_tri').select('*').order('proyecto'),
+    sb.from('tri_proyectos').select('id, proyecto, sublote, macho1_gdu_objetivo, macho2_gdu_objetivo, accion_siembra'),
+    sb.from('tri_split_real').select('proyecto_id, fecha_h, fecha_m1, fecha_m2, real_m1, real_m2, dias_esperados_m1, dias_con_dato_m1, dias_esperados_m2, dias_con_dato_m2'),
+  ]);
+  const err = [lm, tri, tp, sp].find(r => r.error);
+  if (err) throw err.error;
+  if (!(lm.data || []).length && !(tri.data || []).length) throw new Error('Tu usuario no tiene acceso a las líneas (solo operarios de LM).');
+  // split por código de proyecto (con sublote: ITR034-A)
+  const spPor = {}; (sp.data || []).forEach(s => spPor[s.proyecto_id] = s);
+  const split = {}; (tp.data || []).forEach(p => { split[p.proyecto + (p.sublote ? '-' + p.sublote : '')] = { ...p, ...(spPor[p.id] || {}) }; });
+  D = { lm: lm.data || [], tri: tri.data || [], split, at: new Date().toISOString() };
+  try { localStorage.setItem(CACHE, JSON.stringify(D)); } catch(e){}
+}
+
+// línea LM -> pilotos TRI donde es parental
+function usosTri(linea){
+  const L = norm(linea); const out = [];
+  D.tri.forEach(t => {
+    if (norm(t.parental_hembra) === L) out.push({ p: t.proyecto, rol: 'H' });
+    if (norm(t.parental_macho) === L) out.push({ p: t.proyecto, rol: 'M' });
+  });
+  return out;
+}
+// parental TRI -> proyectos LM con esa línea
+function enLm(parental){ const P = norm(parental); return D.lm.filter(l => norm(l.linea) === P).map(l => l.proyecto); }
+
+function claseDesvio(real, obj){
+  if (real == null || obj == null) return '';
+  const d = Math.abs(Number(real) - Number(obj));
+  return d <= 15 ? 'ok' : d <= 30 ? 'warn' : 'bad';   // tolerancia orientativa en GDU
+}
+
+function filaSplit(nombre, obj, real, esp, con){
+  const falta = esp != null && con != null && Number(esp) > Number(con);
+  const cls = claseDesvio(real, obj);
+  return `<tr><td>${nombre}</td><td class="n">${sgn(obj)}</td><td class="n ${cls}">${real != null ? sgn(real) : '—'}${falta ? ' *' : ''}</td><td class="n ${cls}">${real != null && obj != null ? sgn(Number(real) - Number(obj)) : '—'}</td></tr>`;
+}
+
+function render(){
+  const q = norm($('q').value);
+  const hit = s => !q || norm(s).includes(q);
+  let html = '';
+  if (tab === 'tri'){
+    const lista = D.tri.filter(t => hit([t.proyecto, t.hibrido, t.parental_hembra, t.parental_macho, t.var_hembra, t.var_macho, t.var_hibrido, t.campo, t.grower, t.localidad].join(' ')));
+    html = lista.map(t => {
+      const s = D.split[t.proyecto] || {};
+      const lmH = enLm(t.parental_hembra), lmM = enLm(t.parental_macho);
+      const falta = ['m1','m2'].some(k => s['dias_esperados_' + k] != null && Number(s['dias_esperados_' + k]) > Number(s['dias_con_dato_' + k]));
+      return `<div class="it">
+        <div class="cod">${esc(t.proyecto)}</div>
+        <div class="lin">${esc(t.hibrido || '—')}</div>
+        <div class="sub">${esc(t.campo || '')}${t.localidad ? ' · ' + esc(t.localidad) : ''}${t.grower ? ' · ' + esc(t.grower) : ''}</div>
+        <div class="par">
+          <div class="k">HEMBRA</div><div class="v">${esc(t.parental_hembra || '—')}${lmH.length ? `<span class="lm">LM ${esc(lmH.join(', '))}</span>` : ''}</div>
+          <div class="k">MACHO</div><div class="v">${esc(t.parental_macho || '—')}${lmM.length ? `<span class="lm">LM ${esc(lmM.join(', '))}</span>` : ''}</div>
+        </div>
+        ${s.macho1_gdu_objetivo != null || s.fecha_h ? `<table class="sp">
+          <tr><th>Split</th><th style="text-align:right">Objetivo</th><th style="text-align:right">Real</th><th style="text-align:right">Desvío</th></tr>
+          ${filaSplit('Macho 1', s.macho1_gdu_objetivo, s.real_m1, s.dias_esperados_m1, s.dias_con_dato_m1)}
+          ${filaSplit('Macho 2', s.macho2_gdu_objetivo, s.real_m2, s.dias_esperados_m2, s.dias_con_dato_m2)}
+        </table>
+        <div class="sub" style="margin-top:6px;">Siembra: H ${fecha(s.fecha_h)} · M1 ${fecha(s.fecha_m1)} · M2 ${fecha(s.fecha_m2)}${s.accion_siembra ? ' · ' + esc(s.accion_siembra) : ''}${falta ? '<br>* faltan días de clima en ese tramo' : ''}</div>` : ''}
+      </div>`;
+    }).join('');
+    $('info').textContent = `${lista.length} de ${D.tri.length} pilotos TRI · split en GDU · ${sello()}`;
+  } else {
+    const lista = D.lm.filter(l => hit([l.proyecto, l.linea, l.campana].join(' ')));
+    html = lista.map(l => {
+      const u = usosTri(l.linea);
+      return `<div class="it">
+        <div class="cod">${esc(l.proyecto)} <span style="font-weight:600;color:var(--mut);font-size:12px;">${esc(l.campana || '')}</span></div>
+        <div class="lin">${esc(l.linea)}</div>
+        ${u.length ? `<div class="chips">${u.map(x => `<span class="chip">${esc(x.p)} · ${x.rol === 'H' ? 'Hembra' : 'Macho'}</span>`).join('')}</div>` : '<div class="sub">No se usa en pilotos TRI</div>'}
+      </div>`;
+    }).join('');
+    $('info').textContent = `${lista.length} de ${D.lm.length} proyectos LM · ${sello()}`;
+  }
+  $('lista').innerHTML = html || '<div class="empty">Sin resultados</div>';
+}
+function sello(){ const d = new Date(D.at); return 'datos del ' + d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'}); }
+
+async function esOperario(user){
+  const { data } = await sb.from('lm_operarios').select('activo').eq('id', user.id).maybeSingle();
+  return !!(data && data.activo);
+}
+async function mostrarApp(){
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  try { await cargar(); }
+  catch(e){
+    try { D = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch(_){}
+    if (!D){ $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('lmsg').textContent = 'No se pudieron leer las líneas: ' + (e.message || e); return; }
+  }
+  render();
+}
+async function iniciar(){
+  try { $('email').value = localStorage.getItem('lm_ultimo_email') || ''; } catch(e){}
+  const { data } = await sb.auth.getSession();
+  if (data && data.session){
+    // sin señal: si hay copia guardada, mostrarla
+    if (!navigator.onLine){ try { D = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch(e){} if (D){ $('app').classList.remove('hidden'); render(); return; } }
+    try { if (await esOperario(data.session.user)) return mostrarApp(); } catch(e){}
+  }
+  $('login').classList.remove('hidden');
+}
+$('btnIn').onclick = async () => {
+  const email = $('email').value.trim().toLowerCase(), password = $('pass').value;
+  if (!email || !password){ $('lmsg').textContent = 'Ingresá mail y contraseña.'; return; }
+  $('lmsg').textContent = 'Verificando…';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error){ $('lmsg').textContent = 'Mail o contraseña incorrectos.'; return; }
+  if (!(await esOperario(data.user))){ await sb.auth.signOut(); $('lmsg').textContent = 'Solo para operarios de LM.'; return; }
+  try { localStorage.setItem('lm_ultimo_email', email); } catch(e){}
+  $('pass').value = ''; $('lmsg').textContent = '';
+  mostrarApp();
+};
+$('pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnIn').click(); });
+$('btnOut').onclick = async () => { try { localStorage.removeItem(CACHE); } catch(e){} try { await sb.auth.signOut(); } catch(e){} location.reload(); };
+$('q').addEventListener('input', render);
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+iniciar();
+</script>
+</body>
+</html>
