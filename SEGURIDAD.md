@@ -33,6 +33,8 @@ Aunque alguien modifique el HTML o llame a la API directamente, no puede hacer m
 Detalle por tabla:
 
 - **InstaTRI**: `tri_calidad` y `tri_densidad` las leen los logueados no invitados y se escriben desde el dashboard o por SQL.
+- **Alertas InstaTRI**: `tri_push_subs` (cada usuario ve/borra solo sus celulares; alta solo operarios no invitados),
+  `tri_alertas_enviadas` sin acceso. Clave VAPID privada y token del cron en Vault, leídos solo por `service_role`.
 - **Datos de campo/planta** (siembra, floración, cosecha, observaciones, aplicaciones, recuentos, secado, peso, calidad, trackeo, etc.): leen todos los logueados; escriben **operarios**.
 - **Maestros** (`lm_campanas`, `lm_familias_planificadas`, `lm_config_esquema`, `lm_mapa_parcelas`, `lm_perimetro_campana`, `lm_protocolo_herbicida`): leen todos los logueados; escriben **admin/supervisor**.
 - **`lm_proyectos`**: los operarios pueden actualizar; crear y borrar solo admin/supervisor.
