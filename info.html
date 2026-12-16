@@ -190,6 +190,25 @@
     return 'status-sembrado';
   }
 
+  async function buscarFichaManual(){
+    const msg = document.getElementById('bf-msg');
+    const cod = document.getElementById('bf-p').value.trim().toUpperCase();
+    const m = document.getElementById('bf-m').value.trim();
+    const ir = (mm) => { location.search = '?p=' + encodeURIComponent(cod) + (mm ? '&m=' + encodeURIComponent(mm) : ''); };
+    msg.textContent = '';
+    if (!cod){ msg.textContent = 'Poné el proyecto.'; return; }
+    const { data: proys } = await sb.from('lm_proyectos').select('id, campana').ilike('proyecto', cod);
+    if (!proys || !proys.length){ msg.textContent = `No se encontró el proyecto "${cod}".`; return; }
+    if (!m){ ir(''); return; }
+    const pid = [...proys].sort((a,b) => String(b.campana||'').localeCompare(String(a.campana||'')))[0].id;
+    const { data: fams } = await sb.from('lm_familias_planificadas').select('matid').eq('proyecto_id', pid).ilike('matid', '%' + m);
+    const matids = [...new Set((fams || []).map(f => f.matid).filter(Boolean))];
+    if (matids.length === 1){ ir(matids[0]); return; }
+    if (!matids.length){ msg.textContent = `No hay un MATID que termine en "${m}" en ${cod}.`; return; }
+    msg.innerHTML = 'Hay varios, elegí uno:<br>' + matids.slice(0, 20).map(x =>
+      `<a href="?p=${encodeURIComponent(cod)}&m=${encodeURIComponent(x)}" style="display:block;padding:6px 0;color:#1f5c33;font-weight:600;">${esc(x)}</a>`).join('');
+  }
+
   async function cargarFicha(){
     const params = new URLSearchParams(location.search);
     const codigoProyecto = params.get('p');
@@ -197,7 +216,16 @@
     const wrap = document.getElementById('wrap');
 
     if (!codigoProyecto){
-      wrap.innerHTML = `<div class="loading">Falta el código de proyecto en el link.</div>`;
+      // Sin QR (o marbete que no se lee): buscar a mano con lo impreso en el marbete
+      wrap.innerHTML = `<div class="loading" style="padding:30px 16px;text-align:left;max-width:360px;margin:0 auto;">
+        <div style="font-weight:700;font-size:15px;color:#1f5c33;margin-bottom:10px;">Buscar ficha</div>
+        <label style="display:block;font-size:12px;margin:6px 0 2px;">Proyecto (ej. ILM031)</label>
+        <input id="bf-p" autocapitalize="characters" style="width:100%;padding:10px;font-size:16px;border:1px solid #c9d6cc;border-radius:8px;">
+        <label style="display:block;font-size:12px;margin:10px 0 2px;">MATID (completo o los últimos números)</label>
+        <input id="bf-m" inputmode="text" style="width:100%;padding:10px;font-size:16px;border:1px solid #c9d6cc;border-radius:8px;">
+        <button id="bf-go" style="margin-top:14px;width:100%;padding:12px;font-size:15px;font-weight:700;color:#fff;background:#2e7d46;border:none;border-radius:8px;">Ver ficha</button>
+        <div id="bf-msg" style="margin-top:10px;font-size:13px;color:#b3261e;"></div></div>`;
+      document.getElementById('bf-go').onclick = buscarFichaManual;
       return;
     }
 
