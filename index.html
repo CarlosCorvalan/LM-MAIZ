@@ -611,7 +611,7 @@
       <div id="qr-reader"></div>
       <div class="qr-frame"><div class="qr-frame-box"></div></div>
     </div>
-    <div class="qr-hint">Apuntá la cámara al código del proyecto (marbete).</div>
+    <div class="qr-hint">Apuntá la cámara al código del proyecto (marbete). Si no lo lee, volvé y buscá el proyecto y el MATID a mano.</div>
   </div>
 
 </div>
@@ -1161,10 +1161,17 @@
 
   function abrirEscanerQR(){
     goTo('qr-scanner');
-    qrScannerInstance = new Html5Qrcode('qr-reader');
+    // Detector nativo del celular (Android/Chrome) cuando existe: lee mejor
+    // QR gastados o impresos borrosos. Cámara en alta resolución.
+    qrScannerInstance = new Html5Qrcode('qr-reader', {
+      formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+      verbose: false
+    });
     qrScannerInstance.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 240, height: 240 } },
+      { fps: 15, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.8); return { width: s, height: s }; },
+        videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } },
       onQrCodeDetectado,
       () => {}
     ).catch(err => {
