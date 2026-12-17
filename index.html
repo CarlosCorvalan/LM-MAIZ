@@ -1399,13 +1399,18 @@
       },
       fields: [
         { key:'fecha', label:'Fecha', type:'date', required:true, default:hoy },
-        { key:'foto_panoja_polen', label:'1. Panoja con polen', type:'photo', modelo:'img/modelos/panoja_polen.jpg' },
-        { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo', modelo:'img/modelos/polen.jpg' },
-        { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo', modelo:'img/modelos/estigmas.jpg' },
-        { key:'foto_planta', label:'4. Planta entera', type:'photo', modelo:'img/modelos/planta.jpg' },
-        { key:'foto_raices', label:'5. Raíces de anclaje', type:'photo', modelo:'img/modelos/raices.jpg' },
+        { key:'foto_panoja_polen', label:'1. Panoja con polen', type:'photo', modelo:'img/modelos/panoja_polen.svg' },
+        { key:'com_panoja_polen', label:'Comentario · panoja con polen', type:'text' },
+        { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo', modelo:'img/modelos/polen.svg' },
+        { key:'com_polen', label:'Comentario · polen', type:'text' },
+        { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo', modelo:'img/modelos/estigmas.svg' },
+        { key:'com_estigmas', label:'Comentario · estigmas', type:'text' },
+        { key:'foto_planta', label:'4. Planta entera', type:'photo', modelo:'img/modelos/planta.svg' },
+        { key:'com_planta', label:'Comentario · planta entera', type:'text' },
+        { key:'foto_raices', label:'5. Raíces de anclaje', type:'photo', modelo:'img/modelos/raices.svg' },
+        { key:'com_raices', label:'Comentario · raíces', type:'text' },
         { key:'foto_otras', label:'6. Otras', type:'photo' },
-        { key:'comentario', label:'Comentario', type:'text' },
+        { key:'com_otras', label:'Comentario · otras', type:'text' },
         { key:'operario_id', label:'Operario', type:'operario-select' },
       ],
       fixed: {}
@@ -1711,7 +1716,7 @@
     if (f.type === 'photo') return `<div>
         ${f.modelo ? `<div class="foto-modelo-fila">
           <img class="foto-modelo" src="${f.modelo}" loading="lazy" alt="Modelo" onclick="verFotoModelo('${f.modelo}')">
-          <div><div class="field-label" style="margin:0;">${f.label}</div><div class="foto-modelo-txt">Tocá la foto para ver el modelo</div></div>
+          <div><div class="field-label" style="margin:0;">${f.label}</div><div class="foto-modelo-txt">Tocá el dibujo para ver la referencia</div></div>
         </div>` : `<div class="field-label">${f.label}</div>`}
         ${fotoBotones(id)}
         <img class="photo-preview" id="${id}-preview">
@@ -1767,7 +1772,7 @@
   function verFotoModelo(src){
     const v = document.createElement('div');
     v.className = 'foto-modelo-ver';
-    v.innerHTML = `<img src="${src}" alt="Modelo"><div>Foto modelo · tocá para cerrar</div>`;
+    v.innerHTML = `<img src="${src}" alt="Modelo"><div>Referencia · tocá para cerrar</div>`;
     v.onclick = () => v.remove();
     document.body.appendChild(v);
   }

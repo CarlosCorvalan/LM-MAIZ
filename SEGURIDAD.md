@@ -119,6 +119,7 @@ Los cambios de permisos de la base están en `supabase/migrations/`:
 | `20261217000000_fotos_validacion.sql` | Tabla `lm_fotos_validacion` (fotos del surco de evaluación): leen logueados, escriben operarios |
 | `20261217000001_fotos_validacion_sin_matid.sql` | Saca la columna `matid` (las fotos van solo por proyecto) |
 | `20261218000000_fotos_validacion_otras.sql` | Renombra las fotos: `foto_raices` (una) y `foto_otras` |
+| `20261218000001_fotos_validacion_comentario_por_foto.sql` | Agrega un comentario por cada foto (`com_*`) |
 
 ---
 
