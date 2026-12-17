@@ -243,6 +243,30 @@
   }
 
   /* ===== Ranking / Resumen de la línea (paleta clara menta/crema) ===== */
+  /* ===== Fotos de validación ===== */
+  .vf-q{ border:1.5px solid var(--line-dark); background:var(--surface-2); border-radius:10px; padding:7px 12px; font-size:12.5px; min-width:190px; font-family:inherit; }
+  .vf-q:focus{ outline:none; border-color:var(--lime); }
+  .rf-btn.vf-ppt{ background:linear-gradient(135deg,#1f7a63,#0f4f42); color:#fff; border-color:#0f4f42; }
+  .rf-btn:disabled{ opacity:.6; cursor:wait; }
+  table.vf{ border-collapse:separate; border-spacing:0; }
+  table.vf th{ text-align:center; padding:10px 8px; }
+  table.vf th:first-child{ text-align:left; }
+  table.vf th img{ display:block; width:34px; height:44px; object-fit:cover; border-radius:7px; margin:0 auto 5px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  table.vf td{ padding:8px; border-top:1px solid var(--line-onlight); text-align:center; vertical-align:middle; }
+  table.vf td.vf-p{ text-align:left; min-width:150px; }
+  .vf-p b{ display:block; font-size:13.5px; color:var(--text); }
+  .vf-p span{ display:block; font-size:11px; color:var(--muted); margin-top:2px; }
+  .vf-cel{ position:relative; width:74px; height:96px; margin:0 auto; border-radius:11px; overflow:hidden; cursor:zoom-in; box-shadow:0 2px 8px rgba(20,30,50,.12); transition:transform .12s; }
+  .vf-cel:hover{ transform:scale(1.05); }
+  .vf-cel img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .vf-cel i{ position:absolute; right:4px; top:4px; background:rgba(15,79,66,.88); color:#fff; font-style:normal; font-size:10px; font-weight:700; border-radius:99px; padding:1px 6px; }
+  .vf-cel em{ position:absolute; left:0; right:0; bottom:0; background:linear-gradient(transparent,rgba(0,0,0,.65)); color:#fff; font-style:normal; font-size:9.5px; font-weight:600; padding:10px 4px 3px; }
+  .vf-vacia{ width:74px; height:96px; margin:0 auto; border-radius:11px; border:1.5px dashed #d5dbe3; background:var(--surface-2); display:flex; align-items:center; justify-content:center; color:#c3cad4; font-size:20px; }
+  .vf-est{ min-width:110px; }
+  .vf-bar{ height:7px; border-radius:99px; background:#eef1f4; overflow:hidden; margin:6px auto 0; width:90px; }
+  .vf-bar div{ height:100%; border-radius:99px; }
+  .vf-ok{ background:#cfeadb; color:#1f5c33; } .vf-pa{ background:#fde7c4; color:#b7791f; } .vf-no{ background:#eef1f4; color:#8992A3; }
+  tr.vf-row-ok td{ background:#f4fbf7; }
   .rk-kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
   .rk-k{ border-radius:14px; padding:14px 16px; background:radial-gradient(120% 90% at 90% 0%,#fff1de 0%,#eaf6ee 45%,#e3f1f6 100%); border:1.5px solid #dbe8dd; }
   .rk-k b{ display:block; font-size:26px; font-weight:800; color:var(--ink); line-height:1.1; }
@@ -613,6 +637,9 @@
     <button class="side-btn" onclick="cambiarVista('fotos', this)">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-4 4-3-3-6 5"/></svg><span class="tip">Fotos</span>
     </button>
+    <button class="side-btn" onclick="cambiarVista('validacion', this)">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/><path d="M16.5 2.5l1.5 1.5 3-3"/></svg><span class="tip">Fotos de validación</span>
+    </button>
     <div class="nav-grp">Planta y calidad</div>
     <button class="side-btn" onclick="cambiarVista('inventario', this)">
       <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><span class="tip">Inventario</span>
@@ -784,9 +811,23 @@
           <h2>Imagen por etapa <span class="badge" id="fotos-etapas-badge">—</span></h2>
           <div class="gallery" id="fotos-etapas"><div class="loading">Cargando…</div></div>
         </div>
+
+      </div>
+
+      <!-- ===== FOTOS DE VALIDACIÓN (matriz proyecto × tipo de foto) ===== -->
+      <div class="view" id="view-validacion">
+        <div class="rk-kpis" id="vf-kpis"></div>
         <div class="card">
-          <h2>Fotos de validación <span class="badge" id="fotos-valid-badge">—</span></h2>
-          <div class="gallery" id="fotos-valid"><div class="loading">Cargando…</div></div>
+          <h2>Fotos de validación · surco de evaluación <span class="badge" id="vf-badge">—</span></h2>
+          <div class="rf-bar">
+            <div class="rf-seg" id="vf-seg"></div>
+            <input type="text" class="vf-q" id="vf-q" placeholder="🔍 Buscar proyecto…" oninput="vfRender()">
+            <div class="rf-acc">
+              <button class="rf-btn" onclick="vfExportarCsv()">⬇ Faltantes (Excel)</button>
+              <button class="rf-btn vf-ppt" id="vf-ppt-btn" onclick="vfExportarPpt()">📊 PowerPoint</button>
+            </div>
+          </div>
+          <div class="table-scroll" id="vf-tabla"><div class="loading">Cargando…</div></div>
         </div>
       </div>
 
@@ -974,6 +1015,7 @@
     if (id === 'inventario') cargarInventario();
     if (id === 'calidad') cargarCalidad();
     if (id === 'fotos') cargarFotos();
+    if (id === 'validacion') cargarValidacion();
     if (id === 'especiales'){ cargarEspeciales(); cargarLecturas(); }
     if (id === 'resumenfecha') cargarResumenFecha();
     if (id === 'comparacion') iniciarComparacion();
@@ -2010,15 +2052,14 @@
   async function cargarFotos(){
     const ids = proyectosCache.map(p => p.id);
     if (ids.length === 0){
-      ['fotos-descarte','fotos-obs','fotos-espigas','fotos-etapas','fotos-valid'].forEach(id => document.getElementById(id).innerHTML = `<div class="empty-note">Sin proyectos en esta campaña</div>`);
+      ['fotos-descarte','fotos-obs','fotos-espigas','fotos-etapas'].forEach(id => document.getElementById(id).innerHTML = `<div class="empty-note">Sin proyectos en esta campaña</div>`);
       return;
     }
-    const [descRes, obsRes, espRes, etapasRes, validRes] = await Promise.all([
+    const [descRes, obsRes, espRes, etapasRes] = await Promise.all([
       sb.from('lm_descartes_familia').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_observaciones_campo').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_recuento_espigas').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_imagenes_etapas').select('*').in('proyecto_id', ids).not('foto_url','is',null),
-      sb.from('lm_fotos_validacion').select('*').in('proyecto_id', ids),
     ]);
     renderGaleria('fotos-descarte', descRes.data, r => ({ titulo: r.matid_descarte, sub: nombreProyecto(r.proyecto_id) + ' · ' + (r.motivo||'—') + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
     renderGaleria('fotos-obs', obsRes.data, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: fechaLegible(r.fecha) }));
@@ -2028,13 +2069,6 @@
     document.getElementById('fotos-obs-badge').textContent = (obsRes.data||[]).length;
     document.getElementById('fotos-espigas-badge').textContent = (espRes.data||[]).length;
     document.getElementById('fotos-etapas-badge').textContent = (etapasRes.data||[]).length;
-    // Fotos de validación: una fila trae varias fotos (una por tipo); se muestra una tarjeta por foto
-    const TIPOS_VALID = [['foto_panoja_polen','Panoja con polen'],['foto_polen','Polen'],['foto_estigmas','Estigmas receptivos'],
-      ['foto_planta','Planta entera'],['foto_raices','Raíces de anclaje'],['foto_otras','Otras']];
-    const fotosValid = [];
-    (validRes.data||[]).forEach(r => TIPOS_VALID.forEach(([k, tipo]) => { if (r[k]) fotosValid.push({ ...r, foto_url: r[k], tipo }); }));
-    renderGaleria('fotos-valid', fotosValid, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: r.tipo + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
-    document.getElementById('fotos-valid-badge').textContent = fotosValid.length;
   }
 
   function renderGaleria(elId, rows, mapFn){
@@ -2606,6 +2640,260 @@
     a.href = url; a.download = `${tablaDescargaActual}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  // ======== FOTOS DE VALIDACIÓN ========
+  // Tipos de foto del surco de evaluación (columna de lm_fotos_validacion, nombre, foto modelo)
+  const VF_TIPOS = [
+    { k:'foto_panoja_polen', t:'Panoja con polen', m:'img/modelos/panoja_polen.jpg' },
+    { k:'foto_polen',        t:'Polen (de cerca)', m:'img/modelos/polen.jpg' },
+    { k:'foto_estigmas',     t:'Estigmas receptivos', m:'img/modelos/estigmas.jpg' },
+    { k:'foto_planta',       t:'Planta entera', m:'img/modelos/planta.jpg' },
+    { k:'foto_raices',       t:'Raíces de anclaje', m:'img/modelos/raices.jpg' },
+  ];
+  const VF_OTRAS = { k:'foto_otras', t:'Otras', m:null };
+  const VF_REQ = VF_TIPOS.length;
+  let vfFiltro = 'todos';
+  let vfFilas = [];          // una por proyecto: { p, fotos:{k:[{url,fecha,comentario}]}, n, siembra, flor, linea }
+
+  function vfFecha(iso){ return iso ? fechaLegible(iso) : '—'; }
+  function jsArgG(v){ return escG(JSON.stringify(v)); }
+
+  async function cargarValidacion(){
+    const box = document.getElementById('vf-tabla');
+    const ids = proyectosCache.map(p => p.id);
+    if (!ids.length){ box.innerHTML = `<div class="empty-note">Sin proyectos en esta campaña</div>`; document.getElementById('vf-kpis').innerHTML = ''; return; }
+    box.innerHTML = `<div class="loading">Cargando…</div>`;
+    let fotos, siembra, flor, lineas = [];
+    try {
+      [fotos, siembra, flor] = await Promise.all([
+        traerPorProyectos('lm_fotos_validacion', '*', ids),
+        traerPorProyectos('lm_siembra', 'id, proyecto_id, fecha_siembra', ids),
+        traerPorProyectos('lm_floracion', 'id, proyecto_id, floracion_50', ids),
+      ]);
+    } catch(e){ box.innerHTML = `<div class="empty-note">Error: ${escG(e.message || e)}</div>`; return; }
+    // Línea del proyecto (privada: solo la ven los operarios; si no hay permiso queda vacía)
+    try {
+      const { data } = await sb.from('ref_lineas_lm').select('proyecto, linea').eq('campana', campanaActual).is('matid', null);
+      lineas = data || [];
+    } catch(e){}
+    const lineaDe = {}; lineas.forEach(l => { lineaDe[l.proyecto] = l.linea; });
+    const siembraDe = {}; siembra.forEach(r => { siembraDe[r.proyecto_id] = r.fecha_siembra; });
+    const florDe = {}; flor.forEach(r => { florDe[r.proyecto_id] = r.floracion_50; });
+
+    const porProy = {};
+    fotos.forEach(r => {
+      const o = porProy[r.proyecto_id] = porProy[r.proyecto_id] || {};
+      [...VF_TIPOS, VF_OTRAS].forEach(t => {
+        if (r[t.k]) (o[t.k] = o[t.k] || []).push({ url: r[t.k], fecha: r.fecha, comentario: r.comentario, creado: r.created_at });
+      });
+    });
+    vfFilas = proyectosCache
+      .filter(p => p.status === 'Sembrado' || p.status === 'Cosechado' || porProy[p.id])
+      .map(p => {
+        const f = porProy[p.id] || {};
+        for (const k in f) f[k].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || '').localeCompare(a.creado || ''));
+        return { p, fotos: f, n: VF_TIPOS.filter(t => f[t.k]).length, siembra: siembraDe[p.id], flor: florDe[p.id], linea: lineaDe[p.proyecto] || '' };
+      })
+      .sort((a, b) => (a.p.proyecto || '').localeCompare(b.p.proyecto || '', undefined, { numeric:true }));
+    vfRender();
+  }
+
+  function vfVisibles(){
+    const q = (document.getElementById('vf-q').value || '').trim().toLowerCase();
+    return vfFilas.filter(f =>
+      (vfFiltro === 'todos' || (vfFiltro === 'completos' ? f.n >= VF_REQ : f.n < VF_REQ)) &&
+      (!q || (f.p.proyecto || '').toLowerCase().includes(q) || (f.linea || '').toLowerCase().includes(q)));
+  }
+  function vfSetFiltro(k){ vfFiltro = k; vfRender(); }
+
+  function vfRender(){
+    const total = vfFilas.length;
+    const comp = vfFilas.filter(f => f.n >= VF_REQ).length;
+    const cargadas = vfFilas.reduce((s, f) => s + f.n, 0);
+    const nFotos = vfFilas.reduce((s, f) => s + Object.values(f.fotos).reduce((a, l) => a + l.length, 0), 0);
+    const pct = total ? Math.round(cargadas / (total * VF_REQ) * 100) : 0;
+    document.getElementById('vf-kpis').innerHTML = `
+      <div class="rk-k"><b>${comp} / ${total}</b><span>Proyectos completos</span></div>
+      <div class="rk-k"><b>${pct}%</b><span>Avance de fotos</span></div>
+      <div class="rk-k"><b>${total - comp}</b><span>Con fotos faltantes</span></div>
+      <div class="rk-k"><b>${nFotos}</b><span>Fotos cargadas</span></div>`;
+    const seg = (k, t) => `<span class="${vfFiltro === k ? 'on' : ''}" onclick="vfSetFiltro('${k}')">${t}</span>`;
+    document.getElementById('vf-seg').innerHTML = seg('todos', `Todos · ${total}`) + seg('incompletos', `Incompletos · ${total - comp}`) + seg('completos', `Completos · ${comp}`);
+
+    const vis = vfVisibles();
+    document.getElementById('vf-badge').textContent = vis.length;
+    const box = document.getElementById('vf-tabla');
+    if (!vis.length){ box.innerHTML = `<div class="empty-note">${total ? 'Ningún proyecto con este filtro' : 'Sin proyectos sembrados en esta campaña'}</div>`; return; }
+    const hayOtras = vis.some(f => f.fotos[VF_OTRAS.k]);
+    const cols = hayOtras ? [...VF_TIPOS, VF_OTRAS] : VF_TIPOS;
+    const celda = (f, t) => {
+      const l = f.fotos[t.k];
+      if (!l) return `<td><div class="vf-vacia" title="Falta: ${escG(t.t)}">＋</div></td>`;
+      return `<td><div class="vf-cel" onclick="vfVer(${jsArgG(f.p.id)}, '${t.k}')" title="${escG(t.t)} · ${escG(vfFecha(l[0].fecha))}">
+        <img src="${escG(l[0].url)}" loading="lazy" alt="">${l.length > 1 ? `<i>×${l.length}</i>` : ''}<em>${escG(vfFecha(l[0].fecha))}</em></div></td>`;
+    };
+    box.innerHTML = `<table class="vf"><thead><tr><th>Proyecto</th>${cols.map(t => `<th>${t.m ? `<img src="${t.m}" alt="">` : ''}${escG(t.t)}</th>`).join('')}<th>Estado</th></tr></thead><tbody>${
+      vis.map(f => {
+        const ok = f.n >= VF_REQ, cls = ok ? 'vf-ok' : (f.n ? 'vf-pa' : 'vf-no');
+        const color = ok ? '#1F9D7C' : (f.n ? '#F2B134' : '#d5dbe3');
+        return `<tr class="${ok ? 'vf-row-ok' : ''}">
+          <td class="vf-p"><b>${escG(f.p.proyecto)}</b>${f.linea ? `<span>${escG(f.linea)}</span>` : ''}<span>Siembra ${escG(vfFecha(f.siembra))}</span></td>
+          ${cols.map(t => celda(f, t)).join('')}
+          <td class="vf-est"><span class="rf-ch ${cls}">${ok ? '✓ Completo' : f.n + ' / ' + VF_REQ}</span><div class="vf-bar"><div style="width:${f.n / VF_REQ * 100}%;background:${color};"></div></div></td>
+        </tr>`;
+      }).join('')
+    }</tbody></table>`;
+  }
+
+  // Visor: recorre todas las fotos de ese tipo en los proyectos visibles (arranca en la del proyecto tocado)
+  function vfVer(pid, k){
+    const t = [...VF_TIPOS, VF_OTRAS].find(x => x.k === k);
+    visorLista = []; visorIdx = 0;
+    vfVisibles().forEach(f => (f.fotos[k] || []).forEach((ft, i) => {
+      if (f.p.id === pid && i === 0) visorIdx = visorLista.length;
+      visorLista.push({ src: ft.url, cap: `<b>${escG(f.p.proyecto)} · ${escG(t.t)}</b>${escG(vfFecha(ft.fecha))}${ft.comentario ? ' · ' + escG(ft.comentario) : ''}` });
+    }));
+    if (!visorLista.length) return;
+    pintarVisor();
+    document.getElementById('lb').classList.add('open');
+  }
+
+  function vfExportarCsv(){
+    const vis = vfVisibles();
+    const filas = [['Proyecto','Línea','Fecha siembra', ...VF_TIPOS.map(t => t.t), 'Fotos', 'Estado']].concat(vis.map(f => [
+      f.p.proyecto, f.linea, f.siembra ? vfFecha(f.siembra) : '', ...VF_TIPOS.map(t => f.fotos[t.k] ? 'Sí' : 'FALTA'),
+      `${f.n}/${VF_REQ}`, f.n >= VF_REQ ? 'Completo' : 'Incompleto']));
+    const csv = '\ufeff' + filas.map(r => r.map(x => '"' + String(x ?? '').replace(/"/g,'""') + '"').join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+    a.download = `Fotos_validacion_${vfFiltro}.csv`; a.click();
+  }
+
+  // ---- PowerPoint: una diapositiva por proyecto con sus fotos ----
+  function vfCargarPptx(){
+    if (window.PptxGenJS) return Promise.resolve();
+    return new Promise((ok, mal) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+      s.integrity = 'sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ';
+      s.crossOrigin = 'anonymous';
+      s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar la librería de PowerPoint'));
+      document.head.appendChild(s);
+    });
+  }
+  // Baja la foto, la recorta a la proporción del recuadro (no se deforma) y la achica
+  async function vfImagen(url, aspecto){
+    const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const bmp = await createImageBitmap(await r.blob());
+    let sw = bmp.width, sh = bmp.height;
+    if (sw / sh > aspecto) sw = sh * aspecto; else sh = sw / aspecto;
+    const sx = (bmp.width - sw) / 2, sy = (bmp.height - sh) / 2;
+    const H = Math.min(1200, Math.round(sh)), W = Math.round(H * aspecto);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+
+  // Arma el pptx (pptx = instancia de PptxGenJS) con los proyectos dados
+  async function vfArmarPpt(pptx, vis, camp, progreso){
+    pptx.layout = 'LAYOUT_WIDE';           // 13,33 x 7,5 pulgadas
+    pptx.title = 'Fotos de validación LM';
+    const C = { osc:'0F4F42', med:'1F7A63', teal:'1F9D7C', gris:'8992A3', linea:'EAEDF2', fondo:'F2F4F7', tinta:'1C2430', oro:'F2B134' };
+    const F = 'Segoe UI';
+    const hoy = new Date().toLocaleDateString('es-AR');
+    const comp = vis.filter(f => f.n >= VF_REQ).length;
+
+    // Portada
+    const s0 = pptx.addSlide();
+    s0.background = { color: C.osc };
+    s0.addShape(pptx.ShapeType.rect, { x:0, y:5.9, w:13.33, h:1.6, fill:{ color: C.med } });
+    s0.addText('LM MAÍZ · PARENT SEED', { x:0.7, y:1.5, w:12, h:0.4, fontFace:F, fontSize:14, bold:true, color:'9FD8C6', charSpacing:4 });
+    s0.addText('Fotos de validación', { x:0.7, y:2.0, w:12, h:1.1, fontFace:F, fontSize:46, bold:true, color:'FFFFFF' });
+    s0.addText('Surco de evaluación · panoja con polen, polen, estigmas, planta entera y raíces de anclaje', { x:0.7, y:3.1, w:12, h:0.5, fontFace:F, fontSize:16, color:'D7ECE5' });
+    [[`${vis.length}`, 'Proyectos'], [`${comp}`, 'Completos'], [camp || '—', 'Campaña']].forEach(([v, l], i) => {
+      s0.addText([{ text: v, options:{ fontSize:28, bold:true, color:'FFFFFF', breakLine:true } }, { text: l.toUpperCase(), options:{ fontSize:11, color:'BFE3D7', bold:true } }],
+        { x:0.7 + i * 3.2, y:6.15, w:3, h:1.1, fontFace:F, valign:'middle' });
+    });
+    s0.addText(hoy, { x:10.3, y:6.15, w:2.4, h:1.1, fontFace:F, fontSize:13, color:'D7ECE5', align:'right', valign:'middle' });
+
+    let i = 0;
+    for (const f of vis){
+      i++;
+      if (progreso) progreso(i, vis.length);
+      const s = pptx.addSlide();
+      s.background = { color: 'FFFFFF' };
+      // Encabezado con el detalle del proyecto
+      s.addShape(pptx.ShapeType.rect, { x:0, y:0, w:13.33, h:1.5, fill:{ color: C.osc } });
+      s.addShape(pptx.ShapeType.rect, { x:0, y:1.5, w:13.33, h:0.06, fill:{ color: C.teal } });
+      s.addText(f.p.proyecto || '—', { x:0.45, y:0.2, w:4.4, h:0.7, fontFace:F, fontSize:30, bold:true, color:'FFFFFF', fit:'shrink' });
+      s.addText(f.linea || 'Fotos de validación', { x:0.45, y:0.88, w:4.4, h:0.4, fontFace:F, fontSize:13, color:'BFE3D7', fit:'shrink' });
+      const datos = [
+        ['Siembra', vfFecha(f.siembra)],
+        ['Floración 50%', vfFecha(f.flor)],
+        ['Fecha', f.p.fecha_grupo || '—'],
+        ['Categoría', f.p.categoria || '—'],
+        ['Evento', f.p.evento || '—'],
+      ];
+      datos.forEach(([l, v], j) => {
+        const x = 4.95 + j * 1.48;
+        s.addShape(pptx.ShapeType.roundRect, { x, y:0.3, w:1.36, h:0.9, fill:{ color: C.med }, rectRadius:0.08 });
+        s.addText([{ text: l.toUpperCase(), options:{ fontSize:8, bold:true, color:'9FD8C6', align:'center', breakLine:true } }, { text: String(v), options:{ fontSize:12.5, bold:true, color:'FFFFFF', align:'center' } }],
+          { x, y:0.3, w:1.36, h:0.9, fontFace:F, align:'center', valign:'middle', fit:'shrink' });
+      });
+      const ok = f.n >= VF_REQ;
+      s.addShape(pptx.ShapeType.roundRect, { x:12.33, y:0.42, w:0.6, h:0.66, fill:{ color: ok ? C.teal : C.oro }, rectRadius:0.1 });
+      s.addText(ok ? '✓' : `${f.n}/${VF_REQ}`, { x:12.33, y:0.42, w:0.6, h:0.66, fontFace:F, fontSize: ok ? 22 : 13, bold:true, color:'FFFFFF', align:'center', valign:'middle' });
+
+      // Fotos: una columna por tipo
+      const tipos = f.fotos[VF_OTRAS.k] ? [...VF_TIPOS, VF_OTRAS] : VF_TIPOS;
+      const M = 0.45, G = 0.22, n = tipos.length;
+      const w = (13.33 - 2 * M - (n - 1) * G) / n, y0 = 1.85, hImg = 4.55, hLab = 0.62;
+      for (let j = 0; j < n; j++){
+        const t = tipos[j], x = M + j * (w + G), l = f.fotos[t.k];
+        s.addShape(pptx.ShapeType.rect, { x, y:y0, w, h:hImg + hLab, fill:{ color: l ? 'FFFFFF' : C.fondo }, line:{ color: C.linea, width:1 } });
+        let puesta = false;
+        if (l){
+          try {
+            const data = await vfImagen(l[0].url, w / hImg);
+            s.addImage({ data, x, y:y0, w, h:hImg });
+            puesta = true;
+          } catch(e){}
+        }
+        if (!puesta) s.addText(l ? 'No se pudo cargar' : 'Sin foto', { x, y:y0, w, h:hImg, fontFace:F, fontSize:12, color:'B4BCC8', align:'center', valign:'middle', italic:true });
+        s.addShape(pptx.ShapeType.rect, { x, y:y0 + hImg, w, h:0.05, fill:{ color: l ? C.teal : 'D5DBE3' } });
+        s.addText([{ text: t.t, options:{ fontSize:11.5, bold:true, color: C.tinta, align:'center', breakLine:true } },
+                   { text: l ? vfFecha(l[0].fecha) + (l.length > 1 ? ` · ${l.length} fotos` : '') : 'Pendiente', options:{ fontSize:9.5, color: l ? C.gris : 'C9A24A', align:'center' } }],
+          { x: x + 0.08, y: y0 + hImg + 0.05, w: w - 0.16, h: hLab - 0.05, fontFace:F, valign:'middle', align:'center' });
+      }
+      // Comentario de la última visita (si hay) y pie
+      const coment = Object.values(f.fotos).flat().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).find(x => x.comentario);
+      if (coment) s.addText('💬 ' + coment.comentario, { x:M, y:7.08, w:8.5, h:0.3, fontFace:F, fontSize:10, color: C.gris, italic:true, fit:'shrink' });
+      s.addText(`LM Maíz · Fotos de validación · ${camp}`, { x: coment ? 9.0 : M, y:7.08, w: coment ? 3.0 : 8, h:0.3, fontFace:F, fontSize:9, color:'B4BCC8', align: coment ? 'right' : 'left' });
+      s.addText(`${i} / ${vis.length}`, { x:12.0, y:7.08, w:0.88, h:0.3, fontFace:F, fontSize:9, color:'B4BCC8', align:'right' });
+    }
+    return hoy;
+  }
+
+  async function vfExportarPpt(){
+    const vis = vfVisibles().filter(f => Object.keys(f.fotos).length);
+    if (!vis.length){ showToast('No hay proyectos con fotos en este filtro'); return; }
+    const btn = document.getElementById('vf-ppt-btn');
+    btn.disabled = true;
+    try {
+      btn.textContent = 'Cargando…';
+      await vfCargarPptx();
+      const pptx = new PptxGenJS();
+      const camp = document.getElementById('campana-filtro').selectedOptions[0]?.textContent || campanaActual || '';
+      const hoy = await vfArmarPpt(pptx, vis, camp, (i, n) => { btn.textContent = `Armando ${i}/${n}…`; });
+      btn.textContent = 'Guardando…';
+      await pptx.writeFile({ fileName: `Fotos_validacion_${vfFiltro}_${hoy.replace(/\//g,'-')}.pptx` });
+      showToast(`PowerPoint listo: ${vis.length} proyectos`);
+    } catch(e){
+      showToast('Error al armar el PowerPoint: ' + (e.message || e));
+    } finally {
+      btn.disabled = false; btn.textContent = '📊 PowerPoint';
+    }
   }
 
   // ======== VISOR DE FOTOS (ampliar / descargar) ========
