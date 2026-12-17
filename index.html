@@ -1341,11 +1341,10 @@
       orderBy: 'fecha',
       rowText: r => {
         const n = ['foto_panoja_polen','foto_polen','foto_estigmas','foto_planta','foto_raices_1','foto_raices_2'].filter(k => r[k]).length;
-        return { title: (r.matid ? r.matid + ' · ' : '') + n + ' foto' + (n === 1 ? '' : 's'), sub: fechaLegible(r.fecha) };
+        return { title: n + ' foto' + (n === 1 ? '' : 's'), sub: fechaLegible(r.fecha) };
       },
       fields: [
         { key:'fecha', label:'Fecha', type:'date', required:true, default:hoy },
-        { key:'matid', label:'MATID (surco de evaluación)', type:'matid-select' },
         { key:'foto_panoja_polen', label:'1. Panoja con polen', type:'photo' },
         { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo' },
         { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo' },
