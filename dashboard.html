@@ -2030,7 +2030,7 @@
     document.getElementById('fotos-etapas-badge').textContent = (etapasRes.data||[]).length;
     // Fotos de validación: una fila trae varias fotos (una por tipo); se muestra una tarjeta por foto
     const TIPOS_VALID = [['foto_panoja_polen','Panoja con polen'],['foto_polen','Polen'],['foto_estigmas','Estigmas receptivos'],
-      ['foto_planta','Planta entera'],['foto_raices_1','Raíces de anclaje'],['foto_raices_2','Raíces de anclaje']];
+      ['foto_planta','Planta entera'],['foto_raices','Raíces de anclaje'],['foto_otras','Otras']];
     const fotosValid = [];
     (validRes.data||[]).forEach(r => TIPOS_VALID.forEach(([k, tipo]) => { if (r[k]) fotosValid.push({ ...r, foto_url: r[k], tipo }); }));
     renderGaleria('fotos-valid', fotosValid, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: r.tipo + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
