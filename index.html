@@ -320,7 +320,7 @@
         </div>
         </div>
       </div>
-      <div class="active-project" onclick="abrirSelectorProyecto()">
+      <div class="active-project" onclick="specTrasProyecto = null; abrirSelectorProyecto()">
         <div><div class="apl">Proyecto activo</div><div class="apv" id="active-project-label">Elegir proyecto</div></div>
         <div class="change">Cambiar</div>
       </div>
@@ -1099,6 +1099,12 @@
     actualizarMatidActivoUI();
 
     if (mantenerMatid){ goTo('home'); return; }
+    if (specTrasProyecto){
+      const k = specTrasProyecto; specTrasProyecto = null;
+      if (p.status === 'Sembrado'){ abrirGenericList(k); return; }
+      showToast('Primero hay que cargar la Siembra de este proyecto');
+      goTo('home'); return;
+    }
     abrirSelectorMatid();
   }
 
@@ -1340,7 +1346,7 @@
       title: 'Fotos de validación', table: 'lm_fotos_validacion', color: 'green',
       orderBy: 'fecha',
       rowText: r => {
-        const n = ['foto_panoja_polen','foto_polen','foto_estigmas','foto_planta','foto_raices_1','foto_raices_2'].filter(k => r[k]).length;
+        const n = ['foto_panoja_polen','foto_polen','foto_estigmas','foto_planta','foto_raices','foto_otras'].filter(k => r[k]).length;
         return { title: n + ' foto' + (n === 1 ? '' : 's'), sub: fechaLegible(r.fecha) };
       },
       fields: [
@@ -1349,8 +1355,8 @@
         { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo' },
         { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo' },
         { key:'foto_planta', label:'4. Planta entera', type:'photo' },
-        { key:'foto_raices_1', label:'5. Raíces de anclaje', type:'photo' },
-        { key:'foto_raices_2', label:'5b. Raíces de anclaje (otra foto)', type:'photo' },
+        { key:'foto_raices', label:'5. Raíces de anclaje', type:'photo' },
+        { key:'foto_otras', label:'6. Otras', type:'photo' },
         { key:'comentario', label:'Comentario', type:'text' },
         { key:'operario_id', label:'Operario', type:'operario-select' },
       ],
@@ -1975,9 +1981,14 @@
     `).join('');
   }
 
+  // Solapas que van solo por proyecto: al elegir el proyecto se abren directo, sin pedir MATID
+  const SPECS_SOLO_PROYECTO = ['fotosvalidacion'];
+  let specTrasProyecto = null;
+
   async function abrirGenericList(specKey){
     if (!session.proyectoActivo){
       showToast('Primero elegí un proyecto activo');
+      specTrasProyecto = SPECS_SOLO_PROYECTO.includes(specKey) ? specKey : null;
       abrirSelectorProyecto();
       return;
     }
