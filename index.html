@@ -139,6 +139,11 @@
   .reg-list{ padding:14px 18px 20px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px; background:var(--paper-100); }
   .reg-item{ background:#fff; border-left:4px solid var(--grain-500); border-radius:10px; padding:14px 15px; display:flex; align-items:center; gap:12px; box-shadow:0 2px 8px rgba(0,0,0,0.06); cursor:pointer; }
   .reg-item.sembrado{ background:var(--grain-100); border-left-color:var(--grain-600); }
+  /* Fotos de validación: proyecto con las 5 fotos completas */
+  .reg-item.fotos-ok{ background:var(--grain-500); border-left-color:var(--grain-600); }
+  .reg-item.fotos-ok .rtitle, .reg-item.fotos-ok .reg-chev{ color:#fff; }
+  .fotos-pill{ display:inline-block; padding:2px 8px; border-radius:20px; font-size:9.5px; font-weight:700; margin:3px 0 0 4px; background:#fff3d6; color:#8a5a00; }
+  .fotos-pill.ok{ background:#fff; color:var(--grain-600); }
   .reg-info .rtitle{ font-size:13.5px; font-weight:700; color:var(--soil-900); }
   .reg-info .rsub{ font-size:11.5px; color:var(--soil-500); margin-top:1px; }
   .reg-chev{ margin-left:auto; color:var(--soil-500); font-size:15px; }
@@ -350,6 +355,7 @@
     </div>
     <div class="lot-card"><div class="dot" id="generic-list-dot"></div><div><div class="ltitle" id="generic-list-lot-title">—</div><div class="lsub" id="generic-list-lot-sub"></div></div></div>
     <button id="btn-descarte-masivo" onclick="abrirDescarteMasivo()" style="display:none;margin:0 18px 10px;width:calc(100% - 36px);background:#fff;border:1.5px dashed var(--grain-500);color:var(--grain-600);border-radius:12px;padding:12px;font-weight:700;font-size:13.5px;font-family:'Inter';cursor:pointer;">☑ Descartar varias familias</button>
+    <button id="btn-fotosval-proy" onclick="verProyectosFotosVal()" style="display:none;margin:0 18px 10px;width:calc(100% - 36px);background:#fff;border:1.5px dashed var(--grain-500);color:var(--grain-600);border-radius:12px;padding:12px;font-weight:700;font-size:13.5px;font-family:'Inter';cursor:pointer;">📋 Ver proyectos (en verde los completos)</button>
     <div class="reg-list" id="generic-list-items"><div class="loading">Cargando…</div></div>
     <button class="fab-add" id="generic-list-fab" onclick="abrirGenericNew()">＋ Nuevo registro</button>
   </div>
@@ -1045,6 +1051,35 @@
     }
     proyectosCache = ordenarProyectosPorSiembra(data || []);
     renderProyectos(proyectosCache);
+    if (specTrasProyecto === 'fotosvalidacion') cargarEstadoFotosVal();
+  }
+
+  // ---- Fotos de validación: qué proyectos ya tienen las 5 fotos (sumando todas sus visitas) ----
+  const FOTOS_VAL_REQ = ['foto_panoja_polen','foto_polen','foto_estigmas','foto_planta','foto_raices'];
+  let fotosValPorProyecto = null;   // proyecto_id -> cantidad de tipos con foto (0..5)
+
+  async function cargarEstadoFotosVal(){
+    const ids = proyectosCache.map(p => p.id);
+    const conteo = {};
+    try {
+      for (let i = 0; i < ids.length; i += 100){
+        const { data, error } = await sb.from('lm_fotos_validacion')
+          .select('proyecto_id, ' + FOTOS_VAL_REQ.join(', ')).in('proyecto_id', ids.slice(i, i + 100));
+        if (error) return;
+        (data || []).forEach(r => {
+          const set = conteo[r.proyecto_id] = conteo[r.proyecto_id] || new Set();
+          FOTOS_VAL_REQ.forEach(k => { if (r[k]) set.add(k); });
+        });
+      }
+    } catch(e){ return; }   // sin señal: la lista queda sin colores
+    fotosValPorProyecto = {};
+    for (const pid in conteo) fotosValPorProyecto[pid] = conteo[pid].size;
+    if (specTrasProyecto === 'fotosvalidacion') filterProyectos();
+  }
+
+  function verProyectosFotosVal(){
+    specTrasProyecto = 'fotosvalidacion';
+    abrirSelectorProyecto();
   }
 
   function ordenarProyectosPorSiembra(list){
@@ -1068,15 +1103,22 @@
       wrap.innerHTML = `<div class="empty-list">Sin proyectos para la campaña activa.</div>`;
       return;
     }
-    wrap.innerHTML = list.map(p => `
-      <div class="reg-item ${p.status === 'Sembrado' ? 'sembrado' : ''}" onclick="elegirProyecto(${jsArg(p.id)})">
+    const modoFotos = specTrasProyecto === 'fotosvalidacion' && fotosValPorProyecto;
+    const nReq = FOTOS_VAL_REQ.length;
+    wrap.innerHTML = list.map(p => {
+      const n = modoFotos ? (fotosValPorProyecto[p.id] || 0) : null;
+      const ok = modoFotos && n >= nReq;
+      const pill = !modoFotos ? '' : `<span class="fotos-pill ${ok ? 'ok' : ''}">📷 ${ok ? 'Fotos completas' : n + '/' + nReq}</span>`;
+      return `
+      <div class="reg-item ${p.status === 'Sembrado' ? 'sembrado' : ''} ${ok ? 'fotos-ok' : ''}" onclick="elegirProyecto(${jsArg(p.id)})">
         <div class="reg-info">
           <div class="rtitle">${esc(p.proyecto)}</div>
-          <div class="rsub"><span class="status-pill ${statusClass(p.status)}">${esc(p.status || '—')}</span></div>
+          <div class="rsub"><span class="status-pill ${statusClass(p.status)}">${esc(p.status || '—')}</span>${pill}</div>
         </div>
         <div class="reg-chev">›</div>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   function filterProyectos(){
@@ -1996,6 +2038,7 @@
     genericState.kind = 'repeatable';
     const spec = REPEATABLE_SPECS[specKey];
     document.getElementById('btn-descarte-masivo').style.display = (specKey === 'descarte') ? 'block' : 'none';
+    document.getElementById('btn-fotosval-proy').style.display = (specKey === 'fotosvalidacion') ? 'block' : 'none';
 
     document.getElementById('generic-list-title').textContent = spec.title;
     document.getElementById('generic-list-header').className = 'form-header' + (spec.color === 'sky' ? ' sky' : '');
