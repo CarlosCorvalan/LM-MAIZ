@@ -2033,7 +2033,7 @@
       ['foto_planta','Planta entera'],['foto_raices_1','Raíces de anclaje'],['foto_raices_2','Raíces de anclaje']];
     const fotosValid = [];
     (validRes.data||[]).forEach(r => TIPOS_VALID.forEach(([k, tipo]) => { if (r[k]) fotosValid.push({ ...r, foto_url: r[k], tipo }); }));
-    renderGaleria('fotos-valid', fotosValid, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: r.tipo + (r.matid ? ' · ' + r.matid : '') + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
+    renderGaleria('fotos-valid', fotosValid, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: r.tipo + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
     document.getElementById('fotos-valid-badge').textContent = fotosValid.length;
   }
 
