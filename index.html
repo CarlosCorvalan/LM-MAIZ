@@ -169,6 +169,12 @@
   .field-input{ background:var(--paper-200); border:1.5px solid var(--line); border-radius:12px; padding:14px; font-size:14px; font-family:'JetBrains Mono'; color:var(--soil-900); width:100%; }
   .photo-add{ border:1.5px dashed var(--line); border-radius:12px; padding:22px; text-align:center; color:var(--soil-500); font-size:12.5px; cursor:pointer; background:var(--paper-200); }
   .photo-preview{ width:100%; border-radius:12px; margin-top:10px; display:none; max-height:220px; object-fit:cover; }
+  .foto-modelo-fila{ display:flex; align-items:center; gap:12px; margin:14px 0 8px; }
+  .foto-modelo{ width:54px; height:72px; object-fit:cover; border-radius:8px; border:2px solid var(--grain-500); cursor:pointer; flex-shrink:0; }
+  .foto-modelo-txt{ font-size:11px; color:var(--soil-500); margin-top:2px; }
+  .foto-modelo-ver{ position:fixed; inset:0; background:rgba(0,0,0,.88); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; }
+  .foto-modelo-ver img{ max-width:100%; max-height:84vh; border-radius:10px; }
+  .foto-modelo-ver div{ color:#fff; margin-top:12px; font-weight:600; font-size:14px; }
   .photo-status{ font-size:11.5px; color:var(--soil-500); margin-top:6px; }
   .field-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .btn-save{ position:absolute; left:18px; right:18px; bottom:20px; background:var(--grain-500); color:#fff; border:none; border-radius:12px; padding:16px 0; font-family:'Inter'; font-weight:700; font-size:14.5px; box-shadow:0 8px 18px rgba(46,125,70,0.3); cursor:pointer; }
@@ -1393,11 +1399,11 @@
       },
       fields: [
         { key:'fecha', label:'Fecha', type:'date', required:true, default:hoy },
-        { key:'foto_panoja_polen', label:'1. Panoja con polen', type:'photo' },
-        { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo' },
-        { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo' },
-        { key:'foto_planta', label:'4. Planta entera', type:'photo' },
-        { key:'foto_raices', label:'5. Raíces de anclaje', type:'photo' },
+        { key:'foto_panoja_polen', label:'1. Panoja con polen', type:'photo', modelo:'img/modelos/panoja_polen.jpg' },
+        { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo', modelo:'img/modelos/polen.jpg' },
+        { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo', modelo:'img/modelos/estigmas.jpg' },
+        { key:'foto_planta', label:'4. Planta entera', type:'photo', modelo:'img/modelos/planta.jpg' },
+        { key:'foto_raices', label:'5. Raíces de anclaje', type:'photo', modelo:'img/modelos/raices.jpg' },
         { key:'foto_otras', label:'6. Otras', type:'photo' },
         { key:'comentario', label:'Comentario', type:'text' },
         { key:'operario_id', label:'Operario', type:'operario-select' },
@@ -1703,7 +1709,10 @@
         <div class="photo-add" style="margin-top:6px;" onclick="agregarProductoFila('${id}')">＋ Agregar producto</div>
       </div>`;
     if (f.type === 'photo') return `<div>
-        <div class="field-label">${f.label}</div>
+        ${f.modelo ? `<div class="foto-modelo-fila">
+          <img class="foto-modelo" src="${f.modelo}" loading="lazy" alt="Modelo" onclick="verFotoModelo('${f.modelo}')">
+          <div><div class="field-label" style="margin:0;">${f.label}</div><div class="foto-modelo-txt">Tocá la foto para ver el modelo</div></div>
+        </div>` : `<div class="field-label">${f.label}</div>`}
         ${fotoBotones(id)}
         <img class="photo-preview" id="${id}-preview">
         <div class="photo-status" id="${id}-status"></div>
@@ -1752,6 +1761,15 @@
     const { productos, ...comunes } = values;
     const extra = productos.length > 1 || aplicacionId ? { aplicacion_id: aplicacionId || crypto.randomUUID() } : {};
     return productos.map(pr => ({ ...comunes, ...extra, tipo: pr.tipo, producto: pr.producto, dosis: pr.dosis, unidad: pr.unidad }));
+  }
+
+  // Foto modelo de referencia (Fotos de validación), en pantalla completa
+  function verFotoModelo(src){
+    const v = document.createElement('div');
+    v.className = 'foto-modelo-ver';
+    v.innerHTML = `<img src="${src}" alt="Modelo"><div>Foto modelo · tocá para cerrar</div>`;
+    v.onclick = () => v.remove();
+    document.body.appendChild(v);
   }
 
   // Dos botones: cámara (capture abre la cámara directo en el celu) y galería.
