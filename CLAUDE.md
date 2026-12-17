@@ -36,6 +36,7 @@ GDU, mapa), **Plano-siembra-LM** (plano de siembra). Comparten la sesión de log
 - **LM campo**: descartes `lm_descartes_familia`, validaciones `lm_validacion_fenotipica`, trackeo `lm_trackeo`
   (`superficie_lote_ha` se calcula del polígono; la superficie que trae el export va en `superficie_declarada_ha`),
   aplicaciones de protocolo `lm_aplicaciones_protocolo`.
+  Fotos de validación (surco de evaluación: panoja con polen, polen, estigmas, planta, raíces) en `lm_fotos_validacion`.
 - **Alertas TRI** (notificación al celular, web push): función `alertas-tri`, resumen 8 am (pg_cron `alertas-tri-8am`)
   + aviso al subir calidad con rojos nuevos (panojas con polen o aislamiento). Suscripciones `tri_push_subs`.
   Detalle en `InstaTRI/supabase/ALERTAS.md`.

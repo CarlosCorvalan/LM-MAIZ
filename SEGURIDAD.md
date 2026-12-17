@@ -116,6 +116,7 @@ Los cambios de permisos de la base están en `supabase/migrations/`:
 | `20261130000002_temp_login_lista_operarios.sql` | Política temporal para la transición del login (ya quitada) |
 | `20261130000003_funciones_rls_a_esquema_privado.sql` | Mueve las funciones de RLS al esquema `private` |
 | `20261130000004_quitar_temp_login.sql` | Quita la política temporal (aplicado el 30/11/2026) |
+| `20261217000000_fotos_validacion.sql` | Tabla `lm_fotos_validacion` (fotos del surco de evaluación): leen logueados, escriben operarios |
 
 ---
 

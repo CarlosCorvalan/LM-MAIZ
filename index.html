@@ -687,7 +687,8 @@
       }
       if (error){
         if (esErrorDeRed(error)){
-          await encolarConFotos({ tabla, operacion, idExistente, valores, operarioId, fotos });
+          try { await encolarConFotos({ tabla, operacion, idExistente, valores, operarioId, fotos }); }
+          catch(e2){ return { ok:false, mensaje: e2.message }; }
           return { ok:true, encolado:true };
         }
         return { ok:false, mensaje: error.message };
@@ -695,7 +696,8 @@
       return { ok:true, encolado:false };
     } catch(e){
       if (esErrorDeRed(e)){
-        await encolarConFotos({ tabla, operacion, idExistente, valores, operarioId, fotos });
+        try { await encolarConFotos({ tabla, operacion, idExistente, valores, operarioId, fotos }); }
+        catch(e2){ return { ok:false, mensaje: e2.message }; }
         return { ok:true, encolado:true };
       }
       return { ok:false, mensaje: e.message };
@@ -707,7 +709,12 @@
     for (const key in fotos){
       fotosBase64[key] = { dataUrl: await fileToBase64(fotos[key]), nombre: fotos[key].name };
     }
-    encolarOperacion({ tabla, operacion, idExistente, valores, operarioId, fotosBase64 });
+    try {
+      encolarOperacion({ tabla, operacion, idExistente, valores, operarioId, fotosBase64 });
+    } catch(e){
+      // localStorage lleno (muchas fotos guardadas sin señal)
+      throw new Error('Sin señal y no hay lugar en el celular para guardar estas fotos. Sincronizá lo pendiente o guardá con menos fotos.');
+    }
   }
 
   async function subirFotosDesdeArchivos(operarioId, fotos){
@@ -891,6 +898,7 @@
     recesp:   '<path d="M12 2v6M12 2l-3 3M12 2l3 3M12 22a9 9 0 1 1 0-18"/>',
     recfeno:  '<path d="M4 12a8 8 0 1 1 16 0 8 8 0 0 1-16 0z"/><path d="M12 8v4l3 2"/>',
     validfeno:'<path d="M20 6L9 17l-5-5"/>',
+    fotosval: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/><path d="M17 3l1.5 1.5L21 2"/>',
     imagenes: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M3 16l5-5 4 4 3-3 5 5"/>',
     muestreo: '<path d="M9 2v6L5 18a3 3 0 0 0 3 4h8a3 3 0 0 0 3-4l-4-10V2M9 2h6"/><circle cx="10" cy="16" r="1"/><circle cx="14" cy="18" r="1"/>',
   };
@@ -899,7 +907,7 @@
     ['Trackeo','trackeo'], ['Siembra','siembra'], ['Floración','floracion'], ['Aplicaciones','aplic'],
     ['Recuentos especiales','recesp'], ['Recuentos de fenología','recfeno'], ['Validación fenotípica','validfeno'],
     ['Humedad','humedad'], ['Cosecha','cosecha'], ['Descarte','descarte'], ['Observación','obs'], ['Lluvia/Riego','lluvia'],
-    ['Imagen por etapa','imagenes'],
+    ['Imagen por etapa','imagenes'], ['Fotos de validación','fotosval'],
   ];
   const TASKS_PLANTA = [
     ['Secado','secado'], ['Recuento espigas','espigas'], ['Peso seco','peso'], ['Limpieza/Proceso','limpieza'],
@@ -919,6 +927,7 @@
     transf:     { kind:'repeatable', spec:'transferencia' },
     calidad:    { kind:'repeatable', spec:'calidad' },
     imagenes:   { kind:'repeatable', spec:'imagenesetapas' },
+    fotosval:   { kind:'repeatable', spec:'fotosvalidacion' },
     siembra:    { kind:'single', spec:'siembra' },
     floracion:  { kind:'single', spec:'floracion' },
     cosecha:    { kind:'single', spec:'cosecha' },
@@ -1326,6 +1335,28 @@
       ],
       fixed: {}
     },
+    // Fotos del surco de evaluación: una fila por visita, cada tipo de foto en su columna
+    fotosvalidacion: {
+      title: 'Fotos de validación', table: 'lm_fotos_validacion', color: 'green',
+      orderBy: 'fecha',
+      rowText: r => {
+        const n = ['foto_panoja_polen','foto_polen','foto_estigmas','foto_planta','foto_raices_1','foto_raices_2'].filter(k => r[k]).length;
+        return { title: (r.matid ? r.matid + ' · ' : '') + n + ' foto' + (n === 1 ? '' : 's'), sub: fechaLegible(r.fecha) };
+      },
+      fields: [
+        { key:'fecha', label:'Fecha', type:'date', required:true, default:hoy },
+        { key:'matid', label:'MATID (surco de evaluación)', type:'matid-select' },
+        { key:'foto_panoja_polen', label:'1. Panoja con polen', type:'photo' },
+        { key:'foto_polen', label:'2. Polen (de cerca)', type:'photo' },
+        { key:'foto_estigmas', label:'3. Estigmas receptivos', type:'photo' },
+        { key:'foto_planta', label:'4. Planta entera', type:'photo' },
+        { key:'foto_raices_1', label:'5. Raíces de anclaje', type:'photo' },
+        { key:'foto_raices_2', label:'5b. Raíces de anclaje (otra foto)', type:'photo' },
+        { key:'comentario', label:'Comentario', type:'text' },
+        { key:'operario_id', label:'Operario', type:'operario-select' },
+      ],
+      fixed: {}
+    },
     recfeno: {
       title: 'Recuentos de fenología', table: 'lm_recuentos_fenologia', color: 'green',
       orderBy: 'fecha',
@@ -1686,10 +1717,27 @@
         </div>`;
   }
 
-  function onFotoElegida(id, input){
+  // Achica las fotos grandes (máx. 1920 px, JPEG 0,8): suben más rápido con poca señal
+  // y entran varias en la cola sin señal. Si algo falla, queda la original.
+  async function achicarFoto(file){
+    try {
+      if (!file.type || !file.type.startsWith('image/') || file.size < 600 * 1024) return file;
+      const bmp = await createImageBitmap(file);
+      const MAX = 1920, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+      const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch(e){ return file; }
+  }
+
+  async function onFotoElegida(id, input){
     input = input || document.getElementById(id + '-file');
-    const file = input.files[0];
-    if (!file) return;
+    const original = input.files[0];
+    if (!original) return;
+    const file = await achicarFoto(original);
     fotosSeleccionadas[id] = file;
     const preview = document.getElementById(id + '-preview');
     preview.src = URL.createObjectURL(file);

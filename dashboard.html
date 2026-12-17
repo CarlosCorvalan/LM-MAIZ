@@ -784,6 +784,10 @@
           <h2>Imagen por etapa <span class="badge" id="fotos-etapas-badge">—</span></h2>
           <div class="gallery" id="fotos-etapas"><div class="loading">Cargando…</div></div>
         </div>
+        <div class="card">
+          <h2>Fotos de validación <span class="badge" id="fotos-valid-badge">—</span></h2>
+          <div class="gallery" id="fotos-valid"><div class="loading">Cargando…</div></div>
+        </div>
       </div>
 
       <!-- ===== RESUMEN POR FECHA (protocolo de herbicidas) ===== -->
@@ -2006,14 +2010,15 @@
   async function cargarFotos(){
     const ids = proyectosCache.map(p => p.id);
     if (ids.length === 0){
-      ['fotos-descarte','fotos-obs','fotos-espigas','fotos-etapas'].forEach(id => document.getElementById(id).innerHTML = `<div class="empty-note">Sin proyectos en esta campaña</div>`);
+      ['fotos-descarte','fotos-obs','fotos-espigas','fotos-etapas','fotos-valid'].forEach(id => document.getElementById(id).innerHTML = `<div class="empty-note">Sin proyectos en esta campaña</div>`);
       return;
     }
-    const [descRes, obsRes, espRes, etapasRes] = await Promise.all([
+    const [descRes, obsRes, espRes, etapasRes, validRes] = await Promise.all([
       sb.from('lm_descartes_familia').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_observaciones_campo').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_recuento_espigas').select('*').in('proyecto_id', ids).not('foto_url','is',null),
       sb.from('lm_imagenes_etapas').select('*').in('proyecto_id', ids).not('foto_url','is',null),
+      sb.from('lm_fotos_validacion').select('*').in('proyecto_id', ids),
     ]);
     renderGaleria('fotos-descarte', descRes.data, r => ({ titulo: r.matid_descarte, sub: nombreProyecto(r.proyecto_id) + ' · ' + (r.motivo||'—') + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
     renderGaleria('fotos-obs', obsRes.data, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: fechaLegible(r.fecha) }));
@@ -2023,6 +2028,13 @@
     document.getElementById('fotos-obs-badge').textContent = (obsRes.data||[]).length;
     document.getElementById('fotos-espigas-badge').textContent = (espRes.data||[]).length;
     document.getElementById('fotos-etapas-badge').textContent = (etapasRes.data||[]).length;
+    // Fotos de validación: una fila trae varias fotos (una por tipo); se muestra una tarjeta por foto
+    const TIPOS_VALID = [['foto_panoja_polen','Panoja con polen'],['foto_polen','Polen'],['foto_estigmas','Estigmas receptivos'],
+      ['foto_planta','Planta entera'],['foto_raices_1','Raíces de anclaje'],['foto_raices_2','Raíces de anclaje']];
+    const fotosValid = [];
+    (validRes.data||[]).forEach(r => TIPOS_VALID.forEach(([k, tipo]) => { if (r[k]) fotosValid.push({ ...r, foto_url: r[k], tipo }); }));
+    renderGaleria('fotos-valid', fotosValid, r => ({ titulo: nombreProyecto(r.proyecto_id), sub: r.tipo + (r.matid ? ' · ' + r.matid : '') + ' · ' + fechaLegible(r.fecha), nota: r.comentario }));
+    document.getElementById('fotos-valid-badge').textContent = fotosValid.length;
   }
 
   function renderGaleria(elId, rows, mapFn){
