@@ -2645,13 +2645,13 @@
   // ======== FOTOS DE VALIDACIÓN ========
   // Tipos de foto del surco de evaluación (columna de lm_fotos_validacion, nombre, foto modelo)
   const VF_TIPOS = [
-    { k:'foto_panoja_polen', t:'Panoja con polen', m:'img/modelos/panoja_polen.jpg' },
-    { k:'foto_polen',        t:'Polen (de cerca)', m:'img/modelos/polen.jpg' },
-    { k:'foto_estigmas',     t:'Estigmas receptivos', m:'img/modelos/estigmas.jpg' },
-    { k:'foto_planta',       t:'Planta entera', m:'img/modelos/planta.jpg' },
-    { k:'foto_raices',       t:'Raíces de anclaje', m:'img/modelos/raices.jpg' },
+    { k:'foto_panoja_polen', c:'com_panoja_polen', t:'Panoja con polen', m:'img/modelos/panoja_polen.svg' },
+    { k:'foto_polen', c:'com_polen',        t:'Polen (de cerca)', m:'img/modelos/polen.svg' },
+    { k:'foto_estigmas', c:'com_estigmas',     t:'Estigmas receptivos', m:'img/modelos/estigmas.svg' },
+    { k:'foto_planta', c:'com_planta',       t:'Planta entera', m:'img/modelos/planta.svg' },
+    { k:'foto_raices', c:'com_raices',       t:'Raíces de anclaje', m:'img/modelos/raices.svg' },
   ];
-  const VF_OTRAS = { k:'foto_otras', t:'Otras', m:null };
+  const VF_OTRAS = { k:'foto_otras', c:'com_otras', t:'Otras', m:null };
   const VF_REQ = VF_TIPOS.length;
   let vfFiltro = 'todos';
   let vfFilas = [];          // una por proyecto: { p, fotos:{k:[{url,fecha,comentario}]}, n, siembra, flor, linea }
@@ -2685,7 +2685,7 @@
     fotos.forEach(r => {
       const o = porProy[r.proyecto_id] = porProy[r.proyecto_id] || {};
       [...VF_TIPOS, VF_OTRAS].forEach(t => {
-        if (r[t.k]) (o[t.k] = o[t.k] || []).push({ url: r[t.k], fecha: r.fecha, comentario: r.comentario, creado: r.created_at });
+        if (r[t.k]) (o[t.k] = o[t.k] || []).push({ url: r[t.k], fecha: r.fecha, comentario: r[t.c] || r.comentario || null, creado: r.created_at });
       });
     });
     vfFilas = proyectosCache
@@ -2730,7 +2730,7 @@
     const celda = (f, t) => {
       const l = f.fotos[t.k];
       if (!l) return `<td><div class="vf-vacia" title="Falta: ${escG(t.t)}">＋</div></td>`;
-      return `<td><div class="vf-cel" onclick="vfVer(${jsArgG(f.p.id)}, '${t.k}')" title="${escG(t.t)} · ${escG(vfFecha(l[0].fecha))}">
+      return `<td><div class="vf-cel" onclick="vfVer(${jsArgG(f.p.id)}, '${t.k}')" title="${escG(t.t)} · ${escG(vfFecha(l[0].fecha))}${l[0].comentario ? ' · ' + escG(l[0].comentario) : ''}">
         <img src="${escG(l[0].url)}" loading="lazy" alt="">${l.length > 1 ? `<i>×${l.length}</i>` : ''}<em>${escG(vfFecha(l[0].fecha))}</em></div></td>`;
     };
     box.innerHTML = `<table class="vf"><thead><tr><th>Proyecto</th>${cols.map(t => `<th>${t.m ? `<img src="${t.m}" alt="">` : ''}${escG(t.t)}</th>`).join('')}<th>Estado</th></tr></thead><tbody>${
@@ -2848,7 +2848,7 @@
       // Fotos: una columna por tipo
       const tipos = f.fotos[VF_OTRAS.k] ? [...VF_TIPOS, VF_OTRAS] : VF_TIPOS;
       const M = 0.45, G = 0.22, n = tipos.length;
-      const w = (13.33 - 2 * M - (n - 1) * G) / n, y0 = 1.85, hImg = 4.55, hLab = 0.62;
+      const w = (13.33 - 2 * M - (n - 1) * G) / n, y0 = 1.8, hImg = 4.05, hLab = 1.2;
       for (let j = 0; j < n; j++){
         const t = tipos[j], x = M + j * (w + G), l = f.fotos[t.k];
         s.addShape(pptx.ShapeType.rect, { x, y:y0, w, h:hImg + hLab, fill:{ color: l ? 'FFFFFF' : C.fondo }, line:{ color: C.linea, width:1 } });
@@ -2864,12 +2864,14 @@
         s.addShape(pptx.ShapeType.rect, { x, y:y0 + hImg, w, h:0.05, fill:{ color: l ? C.teal : 'D5DBE3' } });
         s.addText([{ text: t.t, options:{ fontSize:11.5, bold:true, color: C.tinta, align:'center', breakLine:true } },
                    { text: l ? vfFecha(l[0].fecha) + (l.length > 1 ? ` · ${l.length} fotos` : '') : 'Pendiente', options:{ fontSize:9.5, color: l ? C.gris : 'C9A24A', align:'center' } }],
-          { x: x + 0.08, y: y0 + hImg + 0.05, w: w - 0.16, h: hLab - 0.05, fontFace:F, valign:'middle', align:'center' });
+          { x: x + 0.08, y: y0 + hImg + 0.08, w: w - 0.16, h: 0.5, fontFace:F, valign:'middle', align:'center' });
+        if (l && l[0].comentario){
+          s.addShape(pptx.ShapeType.rect, { x: x + 0.12, y: y0 + hImg + 0.6, w: 0.03, h: 0.5, fill:{ color: C.teal } });
+          s.addText(l[0].comentario, { x: x + 0.2, y: y0 + hImg + 0.58, w: w - 0.3, h: 0.56, fontFace:F, fontSize:9, italic:true, color:'4A5566', valign:'top', fit:'shrink' });
+        }
       }
-      // Comentario de la última visita (si hay) y pie
-      const coment = Object.values(f.fotos).flat().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).find(x => x.comentario);
-      if (coment) s.addText('💬 ' + coment.comentario, { x:M, y:7.08, w:8.5, h:0.3, fontFace:F, fontSize:10, color: C.gris, italic:true, fit:'shrink' });
-      s.addText(`LM Maíz · Fotos de validación · ${camp}`, { x: coment ? 9.0 : M, y:7.08, w: coment ? 3.0 : 8, h:0.3, fontFace:F, fontSize:9, color:'B4BCC8', align: coment ? 'right' : 'left' });
+      // Pie
+      s.addText(`LM Maíz · Fotos de validación · ${camp}`, { x:M, y:7.08, w:8, h:0.3, fontFace:F, fontSize:9, color:'B4BCC8' });
       s.addText(`${i} / ${vis.length}`, { x:12.0, y:7.08, w:0.88, h:0.3, fontFace:F, fontSize:9, color:'B4BCC8', align:'right' });
     }
     return hoy;
