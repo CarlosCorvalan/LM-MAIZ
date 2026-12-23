@@ -254,6 +254,8 @@
   table.vf th img{ display:block; width:34px; height:44px; object-fit:cover; border-radius:7px; margin:0 auto 5px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.15); }
   table.vf td{ padding:8px; border-top:1px solid var(--line-onlight); text-align:center; vertical-align:middle; }
   table.vf td.vf-p{ text-align:left; min-width:150px; }
+  table.vf tr.vf-grupo td{ text-align:left; background:#eef5f0; color:#1f5c33; font-weight:800; font-size:12.5px; text-transform:uppercase; letter-spacing:.4px; padding:9px 10px; }
+  table.vf tr.vf-grupo td span{ font-weight:600; text-transform:none; letter-spacing:0; color:var(--muted); font-size:11.5px; margin-left:6px; }
   .vf-p b{ display:block; font-size:13.5px; color:var(--text); }
   .vf-p span{ display:block; font-size:11px; color:var(--muted); margin-top:2px; }
   .vf-cel{ position:relative; width:74px; height:96px; margin:0 auto; border-radius:11px; overflow:hidden; cursor:zoom-in; box-shadow:0 2px 8px rgba(20,30,50,.12); transition:transform .12s; }
@@ -2693,9 +2695,10 @@
       .map(p => {
         const f = porProy[p.id] || {};
         for (const k in f) f[k].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || '').localeCompare(a.creado || ''));
-        return { p, fotos: f, n: VF_TIPOS.filter(t => f[t.k]).length, siembra: siembraDe[p.id], flor: florDe[p.id], linea: lineaDe[p.proyecto] || '' };
+        return { p, fotos: f, n: VF_TIPOS.filter(t => f[t.k]).length, siembra: siembraDe[p.id], flor: florDe[p.id], linea: lineaDe[p.proyecto] || '', grupo: p.fecha_grupo || rfGrupoPorNumero(p.proyecto || '') };
       })
-      .sort((a, b) => (a.p.proyecto || '').localeCompare(b.p.proyecto || '', undefined, { numeric:true }));
+      // 1ra fecha primero, después 2da; dentro de cada una por N° de proyecto
+      .sort((a, b) => a.grupo.localeCompare(b.grupo) || (a.p.proyecto || '').localeCompare(b.p.proyecto || '', undefined, { numeric:true }));
     vfRender();
   }
 
@@ -2733,11 +2736,16 @@
       return `<td><div class="vf-cel" onclick="vfVer(${jsArgG(f.p.id)}, '${t.k}')" title="${escG(t.t)} · ${escG(vfFecha(l[0].fecha))}${l[0].comentario ? ' · ' + escG(l[0].comentario) : ''}">
         <img src="${escG(l[0].url)}" loading="lazy" alt="">${l.length > 1 ? `<i>×${l.length}</i>` : ''}<em>${escG(vfFecha(l[0].fecha))}</em></div></td>`;
     };
+    const cabGrupo = g => {
+      const L = vis.filter(f => f.grupo === g), c = L.filter(f => f.n >= VF_REQ).length;
+      return `<tr class="vf-grupo"><td colspan="${cols.length + 2}">${g} fecha <span>${L.length} proyectos · ${c} completos</span></td></tr>`;
+    };
     box.innerHTML = `<table class="vf"><thead><tr><th>Proyecto</th>${cols.map(t => `<th>${t.m ? `<img src="${t.m}" alt="">` : ''}${escG(t.t)}</th>`).join('')}<th>Estado</th></tr></thead><tbody>${
-      vis.map(f => {
+      vis.map((f, i) => {
+        const cab = (i === 0 || vis[i - 1].grupo !== f.grupo) ? cabGrupo(f.grupo) : '';
         const ok = f.n >= VF_REQ, cls = ok ? 'vf-ok' : (f.n ? 'vf-pa' : 'vf-no');
         const color = ok ? '#1F9D7C' : (f.n ? '#F2B134' : '#d5dbe3');
-        return `<tr class="${ok ? 'vf-row-ok' : ''}">
+        return cab + `<tr class="${ok ? 'vf-row-ok' : ''}">
           <td class="vf-p"><b>${escG(f.p.proyecto)}</b>${f.linea ? `<span>${escG(f.linea)}</span>` : ''}<span>Siembra ${escG(vfFecha(f.siembra))}</span></td>
           ${cols.map(t => celda(f, t)).join('')}
           <td class="vf-est"><span class="rf-ch ${cls}">${ok ? '✓ Completo' : f.n + ' / ' + VF_REQ}</span><div class="vf-bar"><div style="width:${f.n / VF_REQ * 100}%;background:${color};"></div></div></td>
