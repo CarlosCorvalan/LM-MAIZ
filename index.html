@@ -144,6 +144,9 @@
   .reg-item.fotos-ok .rtitle, .reg-item.fotos-ok .reg-chev{ color:#fff; }
   .fotos-pill{ display:inline-block; padding:2px 8px; border-radius:20px; font-size:9.5px; font-weight:700; margin:3px 0 0 4px; background:#fff3d6; color:#8a5a00; }
   .fotos-pill.ok{ background:#fff; color:var(--grain-600); }
+  .fecha-head{ margin:14px 2px 2px; font-size:13px; font-weight:800; color:#1f5c33; text-transform:uppercase; letter-spacing:.4px; }
+  .fecha-head:first-child{ margin-top:2px; }
+  .fecha-head span{ font-weight:600; text-transform:none; letter-spacing:0; color:#6b7a6f; font-size:11.5px; margin-left:4px; }
   .reg-info .rtitle{ font-size:13.5px; font-weight:700; color:var(--soil-900); }
   .reg-info .rsub{ font-size:11.5px; color:var(--soil-500); margin-top:1px; }
   .reg-chev{ margin-left:auto; color:var(--soil-500); font-size:15px; }
@@ -1111,7 +1114,7 @@
     }
     const modoFotos = specTrasProyecto === 'fotosvalidacion' && fotosValPorProyecto;
     const nReq = FOTOS_VAL_REQ.length;
-    wrap.innerHTML = list.map(p => {
+    const item = p => {
       const n = modoFotos ? (fotosValPorProyecto[p.id] || 0) : null;
       const ok = modoFotos && n >= nReq;
       const pill = !modoFotos ? '' : `<span class="fotos-pill ${ok ? 'ok' : ''}">📷 ${ok ? 'Fotos completas' : n + '/' + nReq}</span>`;
@@ -1124,7 +1127,18 @@
         <div class="reg-chev">›</div>
       </div>
     `;
-    }).join('');
+    };
+    // Fotos de validación: separados en 1ra y 2da fecha
+    if (specTrasProyecto === 'fotosvalidacion'){
+      wrap.innerHTML = ['1ra', '2da'].map(g => {
+        const L = list.filter(p => grupoFecha(p) === g);
+        if (!L.length) return '';
+        const hechos = modoFotos ? L.filter(p => (fotosValPorProyecto[p.id] || 0) >= nReq).length : null;
+        return `<div class="fecha-head">${g} fecha <span>${L.length} proyectos${hechos === null ? '' : ' · ' + hechos + ' con fotos completas'}</span></div>` + L.map(item).join('');
+      }).join('');
+      return;
+    }
+    wrap.innerHTML = list.map(item).join('');
   }
 
   function filterProyectos(){
